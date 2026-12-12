@@ -153,6 +153,29 @@ plygate check configs/my-layup.yaml --out results/
   </div>
 </section>
 
+<section id="install">
+  <h2>Install &amp; run it locally</h2>
+  <p class="lede">PlyGate is deliberately a <strong>local tool</strong> — your laminate design data never leaves your machine. No hosted version, no telemetry, no network dependence after install.</p>
+  <pre class="code">git clone https://github.com/sunkencity999/plygate
+cd plygate
+./install.sh                 # creates .venv, picks the right torch wheel, smoke-tests
+source .venv/bin/activate
+plygate check configs/sane-laminate.yaml --out results/</pre>
+  <p class="lede"><code>install.sh</code> auto-detects an NVIDIA GPU (CUDA torch wheel) and falls back to a CPU wheel with a loud warning. Windows: same <code>pip install .</code> in a venv — WSL2 is the easiest path. Full instructions in the <a href="https://github.com/sunkencity999/plygate#install-local-tool--your-design-data-never-leaves-your-machine">README</a>.</p>
+
+  <h3 class="subhead">Platform support — measured, not guessed</h3>
+  <table class="platforms">
+    <tr><th>Platform</th><th>Status</th><th>Evidence</th></tr>
+    <tr><td>Linux + NVIDIA GPU</td><td class="ok">Fully tested</td><td>All four demo screening reports were produced here (RTX 5090): PASS demos solve in ~9–10 s.</td></tr>
+    <tr><td>Linux, CPU only</td><td class="ok">Works, slow</td><td>Actually tested: the full sane-laminate demo gives the same verdict and evidence on CPU — 17 min 14 s vs 9.4 s on GPU (~110×). Fine for occasional checks, painful interactively.</td></tr>
+    <tr><td>Windows + NVIDIA GPU</td><td class="meh">Expected, untested</td><td>torch + warp-lang ship Windows CUDA wheels; WSL2 behaves exactly like the tested Linux setup.</td></tr>
+    <tr><td>macOS</td><td class="meh">CPU-only</td><td>No CUDA on macOS; the CPU path applies (timings measured on Linux x86 — expect the same order of magnitude).</td></tr>
+  </table>
+
+  <h3 class="subhead">Deployment models</h3>
+  <p class="lede">Today: a local CLI on each engineer's workstation (or a shared Linux box). The natural next step for teams with non-technical users is an <strong>internal web front-end on a company GPU server</strong> — same engine, same screening reports, browser access on the company network only. Either way, design data never leaves company infrastructure.</p>
+</section>
+
 <section id="limits">
   <h2>Honest limits</h2>
   <div class="banner">PlyGate output is never FAA certification evidence. It is a pre-screen that protects the validated FEA capacity that produces it.</div>

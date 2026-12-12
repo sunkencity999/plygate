@@ -68,7 +68,12 @@ class KernelLauncher:
 
     def launch(self, kernel, count, inputs, *, device=None):
         dev = _arg_device(inputs[0]) if device is None else device
-        stream = wp.get_stream(dev)
+        # PLYGATE MODIFICATION (Apache-2.0 §4b change notice): CPU devices have
+        # no Warp stream; guard the lookup so the launcher works on the Warp
+        # CPU backend. Upstream NeDO is CUDA-only. See NOTICE.
+        if isinstance(dev, str):
+            dev = wp.get_device(dev)
+        stream = wp.get_stream(dev) if dev.is_cuda else None
         key = (kernel, stream)
         cached = self.commands.get(key)
         keys = [_param_key(value) for value in inputs]

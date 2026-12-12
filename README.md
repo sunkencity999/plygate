@@ -38,18 +38,69 @@ A design that fails here does not deserve analyst time. A design that passes sti
 
 PlyGate builds your laminate as one or two orthotropic membrane plies (per-ply fiber angles, plane-stress stiffness E1/E2/ν12/G12) bonded by a dense cohesive interface, drapes it under gravity using a pretrained learned optimizer (NeDO) for the fast transient, then switches to a **quasi-static L-BFGS polish** that drives the same incremental potential to an fp32 static fixed point — the hybrid scheme validated in experiment 005 (static residual at the fp32 floor, 0.19 mm interlayer gap, exactly constant energy, at 0.25× the cost of the learned solver alone). The screening report gives the static residual against the measured fp32 residual floor (the tightest residual any fp32 method in this pipeline can reach), max/mean interlayer gap against measured delamination thresholds, and elastic-energy constancy over the hold.
 
-## Quickstart
+## Install (local tool — your design data never leaves your machine)
 
-Requirements: Linux, an NVIDIA GPU (CUDA 12), Python ≥ 3.12.
+PlyGate is deliberately a **local CLI install**, not a hosted web app: laminate
+design data at an aerospace company belongs on company machines. Nothing in
+PlyGate phones home, uploads, or depends on a network after install.
+
+Recommended: Python ≥ 3.10 and an NVIDIA GPU (that's the validated path).
+CPU-only works — same physics, same thresholds — just much slower (see the
+matrix below for measured numbers).
+
+**One-liner (Linux / macOS):**
 
 ```bash
 git clone https://github.com/sunkencity999/plygate
 cd plygate
-python -m venv .venv && source .venv/bin/activate
-pip install -e .          # installs torch, warp-lang, pyvista, etc.
+./install.sh              # creates .venv, picks the right torch wheel, smoke-tests
+source .venv/bin/activate
+plygate check configs/sane-laminate.yaml --out results/
+```
+
+`install.sh` auto-detects an NVIDIA GPU and installs the CUDA torch wheel;
+without one it falls back to the CPU wheel with a loud warning. Force CPU
+with `./install.sh --cpu`.
+
+**Manual (any platform, including Windows):**
+
+```bash
+git clone https://github.com/sunkencity999/plygate
+cd plygate
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install .             # installs torch, warp-lang, pyvista, etc.
 
 plygate check configs/sane-laminate.yaml --out results/
 ```
+
+### Platform support (measured, not guessed)
+
+| Platform | Status | Evidence |
+|---|---|---|
+| **Linux + NVIDIA GPU** | ✅ Fully tested | All four demo screening reports were produced here (RTX 5090, CUDA 12): the PASS demos solve in ~9–10 s. |
+| **Linux, CPU only** | ✅ Works, slow | Actually tested on this codebase: the full `sane-laminate` demo (65×65 mesh, 10 s hold) completes with the **same verdict and evidence** on CPU — wall-clock **17 min 14 s** vs 9.4 s on GPU (~110× slower; measured on a 24-core x86 box). The small smoke config took 88 s vs ~1.5 s. Fine for occasional checks; painful for interactive use. |
+| **Windows + NVIDIA GPU** | ⚠️ Expected to work, untested | torch and warp-lang both ship Windows CUDA wheels; use the manual pip install inside a venv. **WSL2 is the easiest path** — inside WSL2 the Linux instructions apply verbatim. If you try it, an issue report either way is welcome. |
+| **macOS** | ⚠️ CPU-only, untested on Mac hardware | No CUDA on macOS, so the CPU path above is what you get (PlyGate does not use MPS). The CPU timings were measured on a Linux x86 box; Apple-silicon times will differ but expect the same order of magnitude. |
+
+### Windows notes
+
+Supported via the same `pip install .` inside a venv — PyTorch publishes
+Windows CUDA wheels and warp-lang ships Windows binaries. The easiest path by
+far is **WSL2 with the NVIDIA driver**, which behaves exactly like the tested
+Linux setup. Native Windows should work but is untested; `install.sh` is
+bash-only, so follow the manual steps.
+
+## Deployment models
+
+Today PlyGate is a local CLI: each engineer installs it on their own
+workstation (or a shared Linux box) and their laminate configs and results
+stay on that machine. The natural next step for teams with non-technical
+users is an **internal web front-end on a company GPU server** — same engine,
+same screening reports, but reachable from a browser on the company network
+only. Either way the rule is the same: design data never leaves company
+infrastructure. There is no hosted/SaaS version and none is planned.
+
+## Quickstart output
 
 Output lands in `results/<config-name>/`:
 

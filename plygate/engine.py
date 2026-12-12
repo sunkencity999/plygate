@@ -35,16 +35,30 @@ def elastic_energy(terms: dict) -> float:
     return sum(v for k, v in terms.items() if k not in ("inertia", "gravity"))
 
 
+def _resolve_device(log=print) -> "torch.device":
+    """CUDA when available (the validated path — all demo evidence and wall-clock
+    numbers come from an RTX 5090). Falls back to CPU with a loud warning:
+    identical physics and thresholds, but expect solve times orders of
+    magnitude slower (warp runs its kernels on the CPU backend)."""
+    if torch.cuda.is_available():
+        return torch.device("cuda", torch.cuda.current_device())
+    log("WARNING: no CUDA GPU detected — running on CPU. Same physics, same "
+        "thresholds, but solves that take ~10 s on a modern NVIDIA GPU can "
+        "take many minutes on CPU. All validation evidence was gathered on "
+        "GPU (Linux + RTX 5090).")
+    return torch.device("cpu")
+
+
 def run_check(spec: LaminateSpec, out_dir: Path, weights_path=None, log=print):
     """Run the hybrid screen; returns a summary dict and writes metrics.jsonl
     plus before/after position snapshots into out_dir."""
-    from nedo.config import inference_weights, load_checkpoint, resolve_device
+    from nedo.config import inference_weights, load_checkpoint
     from nedo.nn.network import LearnedOptimizer
     from nedo.solver.solver import Solver
     from nedo.state import Control, State
 
     weights_path = Path(weights_path or DEFAULT_CHECKPOINT)
-    device = resolve_device()
+    device = _resolve_device(log)
     torch.manual_seed(0)
 
     model, solver_cfg, pin_targets, theta, bond, V = build_scene(spec, device)
@@ -138,6 +152,9 @@ def run_check(spec: LaminateSpec, out_dir: Path, weights_path=None, log=print):
                     measure("qs-polish", terms, extra, s)
     except Exception as err:  # honest failure is a result
         failure = f"{type(err).__name__}: {err}"
+        import os as _os, traceback as _tb
+        if _os.environ.get("PLYGATE_DEBUG"):
+            _tb.print_exc()
 
     elapsed = time.monotonic() - started
     final_np = state.positions.detach().cpu().numpy().copy()

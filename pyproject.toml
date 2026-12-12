@@ -5,10 +5,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "plygate"
 version = "0.1.0"
-description = "Go/no-go pre-screen for composite laminate layup configurations — preview-grade simulation that protects certification-grade resources"
+description = "Go/no-go pre-screen for composite laminate layup configurations — preview-grade simulation that protects the validated FEA capacity that produces FAA certification evidence"
 readme = "README.md"
 license = { text = "Apache-2.0" }
-requires-python = ">=3.12"
+requires-python = ">=3.10"
 dependencies = [
     "torch>=2.5",
     "numpy>=2.0",
@@ -18,6 +18,10 @@ dependencies = [
     "trimesh>=5.1",
     "pyvista>=0.44",
 ]
+
+[project.urls]
+Homepage = "https://sunkencity999.github.io/plygate/"
+Repository = "https://github.com/sunkencity999/plygate"
 
 [project.scripts]
 plygate = "plygate.cli:main"

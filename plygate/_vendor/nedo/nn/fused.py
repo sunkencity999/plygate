@@ -210,6 +210,11 @@ class FusedOptimizer:
 
     @staticmethod
     def supports(network) -> bool:
+        # PLYGATE MODIFICATION (Apache-2.0 §4b change notice): the fused path
+        # is Triton (GPU-only); on CPU report unsupported so the solver falls
+        # back to the reference PyTorch forward. See NOTICE.
+        if not next(network.parameters()).is_cuda:
+            return False
         return network.width == WIDTH and network.depth == 1
 
     def __init__(self, network, graph, vertices):

@@ -3,12 +3,22 @@ Copyright 2026 Christopher Bradford (sunkencity999)
 
 This product includes software developed as part of the
 Neural Deformable Optimizer (NeDO) project
-(https://zhoujingyu.com/nedo/), vendored unmodified under
-plygate/_vendor/nedo/ together with its pretrained checkpoint
+(https://zhoujingyu.com/nedo/), vendored under plygate/_vendor/nedo/
+together with its pretrained checkpoint
 (plygate/_vendor/checkpoints/2026-12-05.pt), and licensed under the
 Apache License, Version 2.0 (see plygate/_vendor/NEDO-LICENSE).
 NeDO authors: Jingyu Zhou, Chenyang Zhou, Junjie Cao, Miles Macklin,
 Anka He Chen. Vendored from the upstream repository at commit 50b39c7.
+
+Modifications to the vendored NeDO code (Apache License §4(b) change
+notice) — both are CPU-fallback guards, marked inline with
+"PLYGATE MODIFICATION":
+  1. nedo/warp_utils.py — KernelLauncher.launch: skip the CUDA stream
+     lookup on non-CUDA Warp devices (upstream is CUDA-only).
+  2. nedo/nn/fused.py — FusedOptimizer.supports: report unsupported on
+     CPU so the solver falls back to the reference PyTorch forward
+     (the fused path requires Triton, which is GPU-only).
+Upstream behavior on CUDA devices is unchanged.
 
 The orthotropic membrane energy, laminate bond scene, hybrid
 learned-transient + quasi-static L-BFGS solver, and every operating-envelope

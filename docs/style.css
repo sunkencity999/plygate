@@ -96,6 +96,18 @@ pre.code .c { color: #7fae9c; }
   font-weight: 700; font-size: 1.05rem; text-align: center; padding: 20px;
   border-bottom: 1px solid var(--line);
 }
+.subhead { margin-top: 30px; }
+table.platforms {
+  width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 0.93rem;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+}
+table.platforms th, table.platforms td {
+  text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+table.platforms tr:last-child td { border-bottom: none; }
+table.platforms td.ok { color: #1a7f4e; font-weight: 700; white-space: nowrap; }
+table.platforms td.meh { color: #9a6b00; font-weight: 700; white-space: nowrap; }
 .glossary { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 24px; }
 .gloss {
   background: var(--card); border: 1px solid var(--line);
