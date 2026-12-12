@@ -10,7 +10,7 @@ fp32 sum, ulp ~1e-7..1e-6 J — energy-only line searches go blind long before
 statics-grade residuals.  The polish therefore uses plateau-aware acceptance:
 accept on measurable energy decrease, else (within one ulp) accept on residual
 decrease.  Even so the polish floors at ~20% of per-vertex gravity load — the
-fp32 certification floor PlyGate reports on every certificate.
+fp32 residual floor PlyGate reports on every screening report.
 
 GD is deliberately NOT offered as a polisher: 005 showed it caps out on stiff
 laminate potentials at 2.8-3.8x the L-BFGS cost and leaves >1 m/s velocity.

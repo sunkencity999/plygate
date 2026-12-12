@@ -1,6 +1,6 @@
 """PlyGate — a go/no-go pre-screen for composite laminate layup configurations.
 
-Preview-grade simulation that protects certification-grade resources.
+Preview-grade simulation that protects the validated FEA capacity that produces FAA certification evidence.
 PlyGate output is NEVER certification evidence.
 
 Engine: the hybrid solver proven in nedo-experiments 005 — a pretrained
