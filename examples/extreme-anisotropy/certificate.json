@@ -1,0 +1,48 @@
+{
+  "tool": "plygate 0.1.0",
+  "disclaimer": "PlyGate is a preview-grade pre-screen that protects certification-grade resources (analyst time, certified FEA). Its output is NEVER certification evidence.",
+  "config_name": "extreme-anisotropy",
+  "config": {
+    "name": "extreme-anisotropy",
+    "plies": 1,
+    "angles_deg": [
+      0.0
+    ],
+    "e1": 4000.0,
+    "e2": 40.0,
+    "nu12": 0.3,
+    "g12": 20.0,
+    "bond_stiffness": 1000.0,
+    "bending_stiffness": 0.0005,
+    "density": 0.2,
+    "mesh_n": 65,
+    "side_m": 1.0,
+    "pin_height_m": 0.8,
+    "duration_s": 6.0,
+    "dt": 0.0033333333333333335,
+    "polish": "qs-lbfgs",
+    "switch_time_s": 2.0,
+    "iterations": 50,
+    "lbfgs_iter_cap": 60,
+    "lbfgs_history": 8,
+    "check_stride": 30
+  },
+  "envelope": {
+    "status": "reject",
+    "findings": [
+      {
+        "severity": "reject",
+        "check": "anisotropy",
+        "message": "fiber anisotropy E1/E2 = 100:1 exceeds the validated envelope of 50:1. Experiment 002: the learned optimizer's advantage over classical methods collapses at 50-100:1, quasi-static settling fails, and a hard divergence cliff (NaN) sits between 100:1 and 1000:1 once the iteration budget exposes it. Experiment 005: the hybrid polish does not rescue 100:1 cheaply (L-BFGS caps at 60 it/step, ~6.8x cost, never meets tolerance). Above the cliff, under-resolved solves show ARTIFICIAL COMPLIANCE \u2014 the result looks plausible and is wrong. PlyGate refuses to pretend otherwise."
+      }
+    ],
+    "adjustments": {}
+  },
+  "checks": {},
+  "velocity_note": "Velocity is reported for information only and is NEVER a pass criterion: nedo-experiments 004/005 measured states with mm/s velocities ('looks settled') whose static residual was 3,700x the per-vertex load and whose interlayer gap was growing at +2.2 mm/s. Certification uses static residual + gap + energy constancy.",
+  "verdict": "OUT_OF_ENVELOPE",
+  "reasons": [
+    "fiber anisotropy E1/E2 = 100:1 exceeds the validated envelope of 50:1. Experiment 002: the learned optimizer's advantage over classical methods collapses at 50-100:1, quasi-static settling fails, and a hard divergence cliff (NaN) sits between 100:1 and 1000:1 once the iteration budget exposes it. Experiment 005: the hybrid polish does not rescue 100:1 cheaply (L-BFGS caps at 60 it/step, ~6.8x cost, never meets tolerance). Above the cliff, under-resolved solves show ARTIFICIAL COMPLIANCE \u2014 the result looks plausible and is wrong. PlyGate refuses to pretend otherwise."
+  ],
+  "exit_code": 3
+}

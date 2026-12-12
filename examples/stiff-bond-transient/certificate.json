@@ -1,0 +1,104 @@
+{
+  "tool": "plygate 0.1.0",
+  "disclaimer": "PlyGate is a preview-grade pre-screen that protects certification-grade resources (analyst time, certified FEA). Its output is NEVER certification evidence.",
+  "config_name": "stiff-bond-transient",
+  "config": {
+    "name": "stiff-bond-transient",
+    "plies": 2,
+    "angles_deg": [
+      0.0,
+      90.0
+    ],
+    "e1": 200.0,
+    "e2": 40.0,
+    "nu12": 0.3,
+    "g12": 20.0,
+    "bond_stiffness": 1000.0,
+    "bending_stiffness": 0.0005,
+    "density": 0.2,
+    "mesh_n": 65,
+    "side_m": 1.0,
+    "pin_height_m": 0.8,
+    "duration_s": 10.0,
+    "dt": 0.0033333333333333335,
+    "polish": "none",
+    "switch_time_s": 2.0,
+    "iterations": 50,
+    "lbfgs_iter_cap": 60,
+    "lbfgs_history": 8,
+    "check_stride": 30
+  },
+  "envelope": {
+    "status": "ok",
+    "findings": [
+      {
+        "severity": "info",
+        "check": "delamination_risk",
+        "message": "stiff bond (k = 1000) at low bending stiffness (0.0005 < 0.16) with no polish: experiments 003/004 measured optimizer-injected delamination (~2.2-2.7 mm/s gap growth) in exactly this regime. The run proceeds; expect the gap and energy checks to fail."
+      }
+    ],
+    "adjustments": {
+      "iterations": 50
+    }
+  },
+  "checks": {
+    "static_residual": {
+      "status": "fail",
+      "value_N_rms": 1.7156197996314324,
+      "hold_peak_N_rms": 1.7156197996314324,
+      "fp32_floor_N_rms": 9.294105739536464e-05,
+      "tolerance_N_rms": 0.00011617632174420579,
+      "fraction_of_mean_vertex_load": 3691.8448,
+      "note": "fp32 floor: no fp32 method, learned or classical, can certify a static residual much below ~20% of the per-vertex gravity load (experiment 005, frozen-step probe). True engineering statics (<<1% load) needs fp64/Newton \u2014 outside PlyGate's preview scope."
+    },
+    "interlayer_gap": {
+      "status": "fail",
+      "max_mm": 18.3416,
+      "mean_mm": 0.134782,
+      "hold_peak_mm": 18.3416,
+      "growth_mm_per_s": 2.682208536585365,
+      "pass_threshold_mm": 1.0,
+      "marginal_ceiling_mm": 3.6,
+      "growth_fail_threshold_mm_per_s": 0.5
+    },
+    "energy_constancy": {
+      "status": "fail",
+      "elastic_drift_J": 7.330007,
+      "elastic_peak_rise_J": 7.330007,
+      "hold_window_s": 3.9,
+      "pass_threshold_J": 0.02,
+      "fail_threshold_J": 1.0
+    },
+    "fixed_point": {
+      "status": "info",
+      "max_displacement_last_step_m": null,
+      "note": "at an exact quasi-static fixed point the positions stop changing (displacement = 0); velocity is derived as displacement/dt and reads 0 there"
+    },
+    "velocity_informational": {
+      "status": "info",
+      "final_max_velocity_m_s": 0.0019479421898722649
+    },
+    "drape_sanity": {
+      "status": "info",
+      "center_sag_m": 0.22663,
+      "edge_sag_ratio": 1.1335
+    }
+  },
+  "velocity_note": "Velocity is reported for information only and is NEVER a pass criterion: nedo-experiments 004/005 measured states with mm/s velocities ('looks settled') whose static residual was 3,700x the per-vertex load and whose interlayer gap was growing at +2.2 mm/s. Certification uses static residual + gap + energy constancy.",
+  "verdict": "FAIL",
+  "reasons": [
+    "static residual 1.72 N RMS is 14767x the tolerance (0.000116 N RMS = 25% of mean per-vertex load) \u2014 the configuration did not reach a trustworthy static state",
+    "interlayer gap is GROWING at +2.68 mm/s during what should be a static hold \u2014 the optimizer-injected delamination signature measured in experiments 003/004 (blisters grow at +1.8..+2.7 mm/s and can pop and re-form with execution-order noise)",
+    "interlayer gap reached 18.34 mm during the hold (final 18.34 mm), above the bounded-compliance ceiling (3.6 mm, experiment 003) \u2014 delamination",
+    "elastic energy ROSE +7.33 J over the hold window, with no physical source \u2014 the energy-injection signature measured in experiments 003/004/005 (gravity flat while elastic terms climb)"
+  ],
+  "exit_code": 1,
+  "runtime": {
+    "wallclock_s": 38.24,
+    "device": "cuda:0",
+    "n_vertices": 8450,
+    "polish": "none",
+    "learned_iterations_per_step": 50,
+    "polish_inner_iterations_total": 0
+  }
+}
