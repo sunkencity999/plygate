@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "plygate"
+version = "0.1.0"
+description = "Go/no-go pre-screen for composite laminate layup configurations — preview-grade simulation that protects certification-grade resources"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.12"
+dependencies = [
+    "torch>=2.5",
+    "numpy>=2.0",
+    "scipy>=1.14",
+    "PyYAML>=6.0",
+    "warp-lang>=1.10",
+    "trimesh>=5.1",
+    "pyvista>=0.44",
+]
+
+[project.scripts]
+plygate = "plygate.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["plygate", "plygate.*"]
+
+[tool.setuptools.package-data]
+"plygate._vendor" = ["checkpoints/*.pt", "NEDO-LICENSE"]

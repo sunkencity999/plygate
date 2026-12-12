@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+results/
+*.npy
+!examples/**/certificate.json
+.venv/
+dist/
+build/
+*.egg-info/
