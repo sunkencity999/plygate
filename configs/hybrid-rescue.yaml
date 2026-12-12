@@ -1,0 +1,27 @@
+# Demo (d): the experiment-005 success case -> expected PASS with the ~0.19 mm
+# gap certificate. Identical laminate to demo (c) — k=1000 bond, STOCK bending —
+# but with the learned-transient -> quasi-static L-BFGS hybrid: from the 2 s
+# learned snapshot the polish reaches an exact fp32 fixed point (gap 0.19 mm,
+# elastic energy exactly constant, static residual at the fp32 floor) at 0.25x
+# the learned-only wall-clock. Same physics as (c); the solver semantics make
+# the difference. (Learned rollouts are host-path nondeterministic, so the gap
+# carries ~2x run-to-run spread — honest numbers, not forced ones.)
+name: hybrid-rescue
+laminate:
+  plies: 2
+  angles_deg: [0, 90]
+  ply:
+    e1: 200.0
+    e2: 40.0
+    nu12: 0.3
+    g12: 20.0
+  bond_stiffness: 1000.0
+  bending_stiffness: 5.0e-4
+drape:
+  mesh_n: 65
+  side_m: 1.0
+  pin_height_m: 0.8
+  duration_s: 10.0
+solver:
+  polish: qs-lbfgs
+  switch_time_s: 2.0

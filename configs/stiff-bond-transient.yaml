@@ -1,0 +1,26 @@
+# Demo (c): the delaminating stiff-bond case -> expected FAIL with gap evidence.
+# k=1000 bond at stock bending, screened transient-only (polish: none) — the
+# exact configuration where experiments 003/004 measured optimizer-injected
+# numerical delamination: ~2.2-2.7 mm/s interlayer gap growth and elastic
+# energy rising with no physical source, while velocities stay at mm/s and
+# "look settled" (the velocity-is-a-liar case). The certificate must catch it
+# on gap + energy + residual, never velocity.
+name: stiff-bond-transient
+laminate:
+  plies: 2
+  angles_deg: [0, 90]
+  ply:
+    e1: 200.0
+    e2: 40.0
+    nu12: 0.3
+    g12: 20.0
+  bond_stiffness: 1000.0
+  bending_stiffness: 5.0e-4   # series stock value (YAML needs the decimal point!)
+drape:
+  mesh_n: 65
+  side_m: 1.0
+  pin_height_m: 0.8
+  duration_s: 10.0
+solver:
+  polish: none                # transient-only screen: what a live interactive
+                              # session of this config would actually do

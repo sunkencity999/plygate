@@ -1,0 +1,24 @@
+# Demo (b): 100:1 fiber anisotropy -> expected OUT_OF_ENVELOPE (envelope reject).
+# Experiment 002 mapped the practical zero-shot envelope at E1/E2 <~ 50:1:
+# above it the learned optimizer's advantage collapses, settling fails, and a
+# hard divergence cliff (NaN) sits between 100:1 and 1000:1. Experiment 005
+# showed the hybrid polish does not rescue 100:1 cheaply. PlyGate refuses to
+# return a confident wrong answer here.
+name: extreme-anisotropy
+laminate:
+  plies: 1
+  angles_deg: [0]
+  ply:
+    e1: 4000.0     # 100:1 — the exact case experiments 002/005 characterized
+    e2: 40.0
+    nu12: 0.3
+    g12: 20.0
+  bending_stiffness: 5.0e-4
+drape:
+  mesh_n: 65
+  side_m: 1.0
+  pin_height_m: 0.8
+  duration_s: 6.0
+solver:
+  polish: qs-lbfgs
+  switch_time_s: 2.0

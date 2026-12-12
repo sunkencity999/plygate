@@ -1,0 +1,24 @@
+# Demo (a): a sane, well-engineered laminate -> expected PASS.
+# [0/90] crossed plies at mild 5:1 fiber anisotropy, stiff bond, and bending
+# raised to the robust operating point experiment 004 mapped (edge_ke >= 0.16,
+# i.e. >= 320x the series-stock 5.0e-4 — the 10-32x band is marginal, so
+# "raise it a lot"). Hybrid polish drives it to a static fixed point.
+name: sane-laminate
+laminate:
+  plies: 2
+  angles_deg: [0, 90]
+  ply:
+    e1: 200.0      # fiber-direction stiffness, N/m (thickness-integrated)
+    e2: 40.0       # transverse stiffness, N/m
+    nu12: 0.3
+    g12: 20.0
+  bond_stiffness: 1000.0
+  bending_stiffness: 0.5
+drape:
+  mesh_n: 65
+  side_m: 1.0
+  pin_height_m: 0.8
+  duration_s: 10.0
+solver:
+  polish: qs-lbfgs
+  switch_time_s: 2.0

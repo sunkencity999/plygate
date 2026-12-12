@@ -1,0 +1,17 @@
+# Tiny smoke-test config (not a demo): 17x17 laminate, 1.5 s. Expect MARGINAL
+# (mesh resolution outside the validated 65x65 scene — the envelope guard caps it).
+name: smoke
+laminate:
+  plies: 2
+  angles_deg: [0, 90]
+  ply: {e1: 200.0, e2: 40.0, nu12: 0.3, g12: 20.0}
+  bond_stiffness: 1000.0
+  bending_stiffness: 0.5
+drape:
+  mesh_n: 17
+  side_m: 1.0
+  pin_height_m: 0.8
+  duration_s: 1.5
+solver:
+  polish: qs-lbfgs
+  switch_time_s: 0.8
