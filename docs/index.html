@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlyGate — go/no-go pre-screen for composite laminates</title>
+<meta name="description" content="PlyGate screens composite laminate layup configurations in seconds — PASS, MARGINAL, or FAIL with evidence — so bad designs never reach your certified FEA analysts.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>PlyGate</h1>
+    <p class="tagline">Describe a composite laminate in a small text file; in seconds PlyGate tells you <strong>PASS</strong>, <strong>MARGINAL</strong>, or <strong>FAIL</strong> — with evidence — before the design ever reaches a certified FEA analyst.</p>
+    <p class="subtag">Preview-grade simulation that protects certification-grade resources. Never certification evidence — and it says so on every certificate.</p>
+    <div class="chips">
+      <span class="chip pass">PASS</span>
+      <span class="chip marginal">MARGINAL</span>
+      <span class="chip fail">FAIL</span>
+      <span class="chip envelope">OUTSIDE VALIDATED ENVELOPE</span>
+    </div>
+    <div class="btns">
+      <a class="btn-primary" href="https://github.com/sunkencity999/plygate">View on GitHub</a>
+      <a class="btn-ghost" href="#how">How it works</a>
+    </div>
+  </div>
+</header>
+
+<main>
+<div class="wrap">
+
+<section id="why">
+  <h2>Why this helps certification</h2>
+  <p class="lede">Certifying a composite part — an aircraft fairing, a turbine skin, a race-car panel — takes expensive, carefully validated simulation run by specialists. Those specialists are a scarce resource, and much of their time is spent discovering that a design was never going to work: plies that peel apart, material combinations that won't settle, fabric that can't drape the intended shape.</p>
+  <p class="lede">PlyGate is the cheap gate in front of the expensive gate. It kills obviously-bad configurations interactively, so the queue in front of your analysts contains candidates — not corpses. A design that passes still needs real certification analysis; a design that fails here never deserved the analyst's afternoon.</p>
+</section>
+
+<section id="how">
+  <h2>How it works</h2>
+  <p class="lede">Four steps, no simulation expertise required.</p>
+  <div class="steps">
+    <div class="step"><span class="num">1</span>
+      <h3>Describe the laminate</h3>
+      <p>A short, readable YAML file: how many plies, fiber angles, material stiffness, bond strength, bending stiffness, and the drape scenario.</p>
+    </div>
+    <div class="step"><span class="num">2</span>
+      <h3>The envelope guard</h3>
+      <p>Before solving anything, PlyGate checks your numbers against the solver's <em>empirically mapped</em> trusted operating range. Outside it, you get an honest &ldquo;outside validated envelope&rdquo; — never a confident wrong answer.</p>
+    </div>
+    <div class="step"><span class="num">3</span>
+      <h3>Fast hybrid solve</h3>
+      <p>A GPU-accelerated learned physics solver drapes the laminate in seconds, then a classical polish drives it to a true static resting state — the hybrid validated in the underlying research.</p>
+    </div>
+    <div class="step"><span class="num">4</span>
+      <h3>The certificate</h3>
+      <p>A JSON certificate with the verdict and every piece of evidence: force residual vs. the measured certification floor, layer-separation gap, energy constancy — plus before/after images.</p>
+    </div>
+  </div>
+
+  <pre class="code"><span class="c"># one command:</span>
+plygate check configs/my-layup.yaml --out results/
+
+<span class="c"># exit codes gate automation directly:</span>
+<span class="c"># 0 PASS · 1 FAIL · 2 MARGINAL · 3 OUT_OF_ENVELOPE</span></pre>
+
+  <div class="figrow">
+    <figure>
+      <img src="assets/before.png" alt="Flat two-ply laminate before the drape simulation">
+      <figcaption><strong>Before:</strong> a two-ply [0/90] laminate at rest, pinned at its corners.</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/rescue-after.png" alt="Draped laminate colored by interlayer gap, nearly zero everywhere">
+      <figcaption><strong>After:</strong> draped to a static resting state; the top ply is colored by the gap between layers (here ≈0.2&nbsp;mm — healthy).</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="gallery">
+  <h2>The four demo certificates</h2>
+  <p class="lede">All four ship in the repo and were run for real on an RTX&nbsp;5090 — results committed verbatim, including the solver's honest run-to-run variability.</p>
+  <div class="cards">
+
+    <div class="card">
+      <img src="assets/sane-after.png" alt="Clean draped laminate, near-zero interlayer gap">
+      <div class="body">
+        <span class="verdict pass">PASS</span>
+        <h3>sane-laminate</h3>
+        <p>A well-engineered [0/90] layup: stiff bond, bending raised to the research-mapped robust operating point.</p>
+        <div class="nums">gap 0.18 mm · energy drift 0.000 J<br>residual at tolerance · 9.4 s wall-clock</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="noimg">No solve attempted —<br>that's the point.</div>
+      <div class="body">
+        <span class="verdict envelope">OUT OF ENVELOPE</span>
+        <h3>extreme-anisotropy</h3>
+        <p>100:1 fiber anisotropy — past the measured cliff where the fast solver returns plausible-looking <em>wrong</em> answers (and eventually diverges). PlyGate refuses rather than guesses.</p>
+        <div class="nums">envelope limit: E1/E2 ≤ 50:1 (measured)<br>exit code 3 · certificate explains why</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <img src="assets/fail-after.png" alt="Draped laminate with bright blister spikes showing delamination">
+      <div class="body">
+        <span class="verdict fail">FAIL</span>
+        <h3>stiff-bond-transient</h3>
+        <p>The measured delaminating case: layer gap growing +2.7 mm/s to 18 mm (blister spikes shown ×20), elastic energy rising +7.3 J from nowhere, residual 14,767× tolerance.</p>
+        <div class="nums">gap 18.3 mm ▲ · energy +7.33 J ▲<br>exit code 1 · evidence in certificate.json</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <img src="assets/rescue-after.png" alt="Clean draped laminate after hybrid solve">
+      <div class="body">
+        <span class="verdict pass">PASS</span>
+        <h3>hybrid-rescue</h3>
+        <p>The <em>same</em> laminate as the FAIL case, screened with the hybrid solver: an exact static fixed point with a 0.19 mm gap — reproducing the research result, 4× faster than the failing run.</p>
+        <div class="nums">gap 0.190 mm · energy drift 0.000 J<br>residual at the fp32 floor · 9.5 s wall-clock</div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section id="lessons">
+  <h2>Three lessons baked into every certificate</h2>
+  <div class="lessons">
+    <div class="lesson">
+      <h3>1 · Velocity is a liar</h3>
+      <p>&ldquo;It stopped moving&rdquo; is not &ldquo;it settled.&rdquo; The research measured nearly-motionless states whose internal forces were thousands of times too large while layers quietly separated — and broken solvers that <em>masquerade</em> as settled because they're stuck. PlyGate never uses velocity as a pass criterion; it certifies with force residual, layer gap, and energy constancy.</p>
+    </div>
+    <div class="lesson">
+      <h3>2 · Fast solvers have cliffs — map them before trusting them</h3>
+      <p>Outside its comfort zone the fast solver degrades <em>invisibly</em>, producing drapes that look plausible but behave like a much softer material than you specified. The trusted envelope was mapped empirically, number by number. When your config is outside it, PlyGate says so instead of answering. That refusal is the feature.</p>
+    </div>
+    <div class="lesson">
+      <h3>3 · A learned solver can invent energy — a classical polish fixes it cheaply</h3>
+      <p>During long static holds the learned solver slowly pumped energy into the bond between plies, inflating millimeter-scale blisters — energy from nowhere. A classical method on the same problem <em>healed</em> them. PlyGate's engine is the proven hybrid: learned solver for speed, quasi-static polish for truth — better and ~4× cheaper than the learned solver alone.</p>
+    </div>
+  </div>
+</section>
+
+<section id="limits">
+  <h2>Honest limits</h2>
+  <div class="banner">PlyGate output is never certification evidence. It is a pre-screen that protects certification resources.</div>
+  <div class="limits">
+    <h3>What this tool does not do</h3>
+    <ul>
+      <li><strong>Single-precision only.</strong> No result below the measured fp32 certification floor (~20% of per-vertex load) can be certified by <em>any</em> method in this pipeline; true engineering statics needs fp64/Newton solvers.</li>
+      <li><strong>One validated scenario.</strong> Gravity drape of a 1 m corner-pinned sheet at one mesh resolution. Other sizes run but are capped at MARGINAL; forming tools, pressure loads, and impact are not modeled.</li>
+      <li><strong>1–2 plies, membrane physics.</strong> No ply-stack bending–extension coupling, no cured-laminate flexural model, no material failure criteria.</li>
+      <li><strong>Results carry run-to-run spread.</strong> The learned solver is nondeterministic (~2× spread on gap peaks); thresholds rest on order-of-magnitude contrasts, and the committed examples show the variability honestly.</li>
+      <li><strong>The envelope is this solver's envelope</strong> — measured facts about one solver, mesh family, and checkpoint, not universal composite-engineering constants.</li>
+    </ul>
+  </div>
+</section>
+
+</div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><strong>Provenance.</strong> PlyGate is built on the <a href="https://zhoujingyu.com/nedo/">NeDO — Neural Deformable Optimizer</a> (Zhou, Zhou, Cao, Macklin, Chen), vendored under the Apache License 2.0, and on the <a href="https://github.com/sunkencity999/nedo-experiments">nedo-experiments research series</a> (six experiments mapping the anisotropy cliff, laminate bonding, the blister instability, and the hybrid solver — repo currently private; findings deck available on request). Every threshold in the envelope guard cites its experiment.</p>
+    <p>PlyGate · Apache License 2.0 · <a href="https://github.com/sunkencity999/plygate">github.com/sunkencity999/plygate</a></p>
+  </div>
+</footer>
+
+</body>
+</html>
