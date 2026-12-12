@@ -96,6 +96,19 @@ pre.code .c { color: #7fae9c; }
   font-weight: 700; font-size: 1.05rem; text-align: center; padding: 20px;
   border-bottom: 1px solid var(--line);
 }
+.glossary { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 24px; }
+.gloss {
+  background: var(--card); border: 1px solid var(--line);
+  border-top: 4px solid var(--envelope); border-radius: 12px; padding: 16px 18px;
+}
+.gloss:first-child { border-top-color: var(--accent); }
+.gloss:last-child { border-top-color: var(--warn); }
+.gloss h3 { margin: 0 0 6px; font-size: 1.02rem; }
+.gloss p { margin: 0; color: var(--muted); font-size: 0.93rem; }
+.chain {
+  margin-top: 18px; background: var(--envelope-bg); color: #3c3f73;
+  border-radius: 10px; padding: 12px 18px; font-weight: 600; font-size: 0.97rem;
+}
 .lessons { display: grid; gap: 18px; margin-top: 26px; }
 .lesson {
   background: var(--card); border: 1px solid var(--line);

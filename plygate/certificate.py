@@ -1,4 +1,5 @@
-"""Certificate: turn an envelope result + run summary into PASS/MARGINAL/FAIL
+"""Screening report (certificate.json): turn an envelope result + run summary
+into PASS/MARGINAL/FAIL
 with reasons, faithful to the thresholds measured in nedo-experiments 002-005.
 
 Verdicts
@@ -13,7 +14,7 @@ ERROR               the solve itself failed (NaN / exception) — recorded hones
 The 'velocity is a liar' rule (005): velocity is NEVER a settledness or pass
 criterion.  A dead line search masquerades as settled — velocity collapses to
 mm/s while the residual is orders of magnitude off and blisters regrow.
-Certification uses static residual + interlayer gap + energy constancy.
+The verdict uses static residual + interlayer gap + energy constancy.
 """
 import json
 from pathlib import Path
@@ -22,15 +23,16 @@ from . import __version__
 
 EXIT_CODES = {"PASS": 0, "FAIL": 1, "MARGINAL": 2, "OUT_OF_ENVELOPE": 3, "ERROR": 4}
 
-DISCLAIMER = ("PlyGate is a preview-grade pre-screen that protects "
-              "certification-grade resources (analyst time, certified FEA). "
-              "Its output is NEVER certification evidence.")
+DISCLAIMER = ("PlyGate is a preview-grade pre-screen that protects the "
+              "validated FEA tools and analyst workflows that produce FAA "
+              "certification evidence. This screening report is NEVER FAA "
+              "certification evidence.")
 
 VELOCITY_NOTE = ("Velocity is reported for information only and is NEVER a "
                  "pass criterion: nedo-experiments 004/005 measured states with "
                  "mm/s velocities ('looks settled') whose static residual was "
                  "3,700x the per-vertex load and whose interlayer gap was "
-                 "growing at +2.2 mm/s. Certification uses static residual + "
+                 "growing at +2.2 mm/s. The verdict uses static residual + "
                  "gap + energy constancy.")
 
 # ---- gap thresholds (mm) ----------------------------------------------------
@@ -46,7 +48,9 @@ DRIFT_FAIL_J = 1.0       # the injection signature is +5.4..+8.4 J (003/004/005)
 
 
 def evaluate(spec, envelope, summary):
-    """Build the certificate dict. summary may be None for envelope rejects."""
+    """Build the screening-report dict (written as certificate.json; the
+    filename is kept for compatibility). summary may be None for envelope
+    rejects."""
     cert = {
         "tool": f"plygate {__version__}",
         "disclaimer": DISCLAIMER,
@@ -109,7 +113,7 @@ def evaluate(spec, envelope, summary):
         "fp32_floor_N_rms": floor,
         "tolerance_N_rms": tol,
         "fraction_of_mean_vertex_load": None if frac is None else round(frac, 4),
-        "note": ("fp32 floor: no fp32 method, learned or classical, can certify "
+        "note": ("fp32 floor: no fp32 method, learned or classical, can be trusted "
                  "a static residual much below ~20% of the per-vertex gravity "
                  "load (experiment 005, frozen-step probe). True engineering "
                  "statics (<<1% load) needs fp64/Newton — outside PlyGate's "

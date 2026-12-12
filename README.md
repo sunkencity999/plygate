@@ -1,16 +1,26 @@
 # PlyGate
 
-**PlyGate is a go/no-go pre-screen for composite laminate layup configurations: describe your laminate in a small YAML file, and in seconds it tells you PASS, MARGINAL, or FAIL — with evidence — before the design ever reaches a certified FEA analyst.**
+**PlyGate is a go/no-go pre-screen for composite laminate layup configurations: describe your laminate in a small YAML file, and in seconds it tells you PASS, MARGINAL, or FAIL — with evidence — before the design ever reaches your validated-FEA analysts.**
 
-> ⚠️ **PlyGate is preview-grade simulation that protects certification-grade resources. Its output is never certification evidence.** Every certificate it writes says so.
+> ⚠️ **PlyGate is preview-grade simulation that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. Its output is never FAA certification evidence.** Every screening report it writes says so.
 
 🌐 **[Demo site & gallery](https://sunkencity999.github.io/plygate/)** · 🔬 Built on the [NeDO](https://zhoujingyu.com/nedo/) learned physics optimizer and the findings of a six-experiment research series characterizing exactly where that optimizer can and cannot be trusted.
 
 ---
 
-## Why this helps certification (the non-technical version)
+## Three words that sound alike
 
-Certifying a composite part — an aircraft fairing, a wind-turbine skin, a race-car panel — requires expensive, slow, carefully validated simulation (certified FEA) run by specialists. Those specialists and their software are a scarce, costly resource.
+These get conflated constantly, so here is the glossary up front:
+
+- **FAA certification** — the aircraft being approved to fly. The real goal, owned by regulators and the certification program; no software tool "does" it.
+- **Validated FEA** — the trusted, carefully qualified analysis tools and analyst workflows whose results count as evidence toward FAA certification. Slow, expensive, scarce.
+- **PlyGate screening report** — just this tool's output. Nothing regulatory about it.
+
+The chain: FAA certification needs analysis evidence → validated FEA produces that evidence slowly and expensively → PlyGate screens out doomed designs first, so that scarce capacity isn't wasted on them.
+
+## Why this helps a certification program (the non-technical version)
+
+Certifying a composite aircraft part — a fairing, a control-surface skin, a panel — requires analysis evidence from the validated FEA tools and analyst workflows that produce FAA certification evidence. Those analysts and their software are a scarce, costly resource. (The same economics apply outside aerospace — wind-turbine skins, race-car panels — wherever validated analysis is the bottleneck.)
 
 Most bad laminate designs are *obviously* bad: the plies peel apart, the material combination is unstable, the fabric won't drape the way the designer hopes. But "obviously" today still means an analyst spends hours finding out.
 
@@ -20,13 +30,13 @@ PlyGate is the cheap gate in front of the expensive gate. It runs a fast, GPU-ac
 2. **Does the laminate actually come to rest,** or does the simulated force imbalance stay large?
 3. **Is energy conserved at rest,** or does elastic energy appear from nowhere (a numerical red flag)?
 
-A design that fails here does not deserve analyst time. A design that passes still needs real certification analysis — PlyGate just makes sure the queue in front of your analysts contains candidates, not corpses.
+A design that fails here does not deserve analyst time. A design that passes still needs real validated-FEA analysis — PlyGate just makes sure the queue in front of your analysts contains candidates, not corpses.
 
 **The honest twist that makes PlyGate different:** fast preview solvers have regimes where they produce answers that *look* plausible and are *wrong*. PlyGate knows its own limits — they were mapped empirically, number by number, in the underlying experiment series — and when your configuration falls outside the validated envelope it says **"outside validated envelope"** instead of handing you a confident wrong answer.
 
 ## What it does (one paragraph of engineering detail)
 
-PlyGate builds your laminate as one or two orthotropic membrane plies (per-ply fiber angles, plane-stress stiffness E1/E2/ν12/G12) bonded by a dense cohesive interface, drapes it under gravity using a pretrained learned optimizer (NeDO) for the fast transient, then switches to a **quasi-static L-BFGS polish** that drives the same incremental potential to an fp32 static fixed point — the hybrid scheme validated in experiment 005 (static residual at the fp32 floor, 0.19 mm interlayer gap, exactly constant energy, at 0.25× the cost of the learned solver alone). The certificate reports the static residual against the measured fp32 certification floor, max/mean interlayer gap against measured delamination thresholds, and elastic-energy constancy over the hold.
+PlyGate builds your laminate as one or two orthotropic membrane plies (per-ply fiber angles, plane-stress stiffness E1/E2/ν12/G12) bonded by a dense cohesive interface, drapes it under gravity using a pretrained learned optimizer (NeDO) for the fast transient, then switches to a **quasi-static L-BFGS polish** that drives the same incremental potential to an fp32 static fixed point — the hybrid scheme validated in experiment 005 (static residual at the fp32 floor, 0.19 mm interlayer gap, exactly constant energy, at 0.25× the cost of the learned solver alone). The screening report gives the static residual against the measured fp32 residual floor (the tightest residual any fp32 method in this pipeline can reach), max/mean interlayer gap against measured delamination thresholds, and elastic-energy constancy over the hold.
 
 ## Quickstart
 
@@ -44,7 +54,7 @@ plygate check configs/sane-laminate.yaml --out results/
 Output lands in `results/<config-name>/`:
 
 ```
-certificate.json   # the verdict, every check, every threshold, every reason
+certificate.json   # the screening report: verdict, every check, threshold, reason
 before.png         # the laminate at rest, pre-drape
 after.png          # the draped laminate, top ply colored by interlayer gap
 metrics.jsonl      # the full measurement timeline
@@ -92,7 +102,7 @@ YAML gotcha inherited from the experiment series: write scientific notation **wi
 
 The experiment series (000–005) that PlyGate is built on produced three transferable lessons, and PlyGate encodes all three:
 
-**1. Velocity is a liar.** The obvious way to ask "has the simulation settled?" is "has it stopped moving?" It's wrong. The experiments repeatedly measured states that were nearly motionless (millimeters per second) while the actual force imbalance was *thousands of times* too large and the plies were quietly separating. Worse, a broken solver can *masquerade* as settled — it stops moving because it's stuck, not because it's done. **PlyGate never uses velocity as a pass criterion.** It certifies with the static force residual, the interlayer gap, and energy constancy; velocity appears on the certificate as information only.
+**1. Velocity is a liar.** The obvious way to ask "has the simulation settled?" is "has it stopped moving?" It's wrong. The experiments repeatedly measured states that were nearly motionless (millimeters per second) while the actual force imbalance was *thousands of times* too large and the plies were quietly separating. Worse, a broken solver can *masquerade* as settled — it stops moving because it's stuck, not because it's done. **PlyGate never uses velocity as a pass criterion.** It judges with the static force residual, the interlayer gap, and energy constancy; velocity appears on the screening report as information only.
 
 **2. Fast solvers have cliffs, and you must map them before you trust them.** The learned optimizer is excellent inside its comfort zone and degrades *invisibly* outside it — at high fiber anisotropy it produces drapes that look plausible but are far too soft (the experiments measured a sheet sagging past what its own geometry permits). The envelope was mapped empirically: settling degrades above ~20:1 anisotropy, the method's advantage dies by ~50–100:1, and genuine divergence sits beyond 100:1. **PlyGate checks your config against the mapped envelope before solving** and returns "outside validated envelope" instead of a confident wrong answer. That refusal is a feature — arguably *the* feature.
 
@@ -100,7 +110,7 @@ The experiment series (000–005) that PlyGate is built on produced three transf
 
 ## Honest limitations
 
-- **Not certification evidence.** Preview-grade only. Every number is fp32; the measured certification floor means no residual below ~20% of the per-vertex gravity load can be certified by *any* method in this pipeline. True engineering statics (≪1% load) needs fp64/Newton — out of scope.
+- **Never FAA certification evidence.** Preview-grade only. Every number is fp32; the measured fp32 residual floor means no residual below ~20% of the per-vertex gravity load can be trusted from *any* method in this pipeline. True engineering statics (≪1% load) needs fp64/Newton — out of scope.
 - **One validated scenario.** Gravity drape of a 1 m, 65×65-mesh sheet pinned at its corners. Other mesh resolutions/scales run but are capped at MARGINAL (the envelope cliffs may shift with discretization). Other load cases (forming tools, pressure, impact) are not modeled.
 - **1–2 plies.** Three-plus stacks are untested and rejected by the envelope guard.
 - **Membrane + isotropic hinge bending.** No ply-stack bending–extension coupling (B-matrix), no real cured-laminate flexural model, no contact in the bonded region, no friction at the interface, no material failure criteria.

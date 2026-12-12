@@ -1,5 +1,5 @@
 # Demo (d): the experiment-005 success case -> expected PASS with the ~0.19 mm
-# gap certificate. Identical laminate to demo (c) — k=1000 bond, STOCK bending —
+# gap screening report. Identical laminate to demo (c) — k=1000 bond, STOCK bending —
 # but with the learned-transient -> quasi-static L-BFGS hybrid: from the 2 s
 # learned snapshot the polish reaches an exact fp32 fixed point (gap 0.19 mm,
 # elastic energy exactly constant, static residual at the fp32 floor) at 0.25x

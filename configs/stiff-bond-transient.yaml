@@ -3,7 +3,7 @@
 # exact configuration where experiments 003/004 measured optimizer-injected
 # numerical delamination: ~2.2-2.7 mm/s interlayer gap growth and elastic
 # energy rising with no physical source, while velocities stay at mm/s and
-# "look settled" (the velocity-is-a-liar case). The certificate must catch it
+# "look settled" (the velocity-is-a-liar case). The screening report must catch it
 # on gap + energy + residual, never velocity.
 name: stiff-bond-transient
 laminate:

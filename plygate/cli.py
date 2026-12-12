@@ -17,13 +17,13 @@ from .config import load_spec
 from .envelope import evaluate_envelope
 from . import certificate as certmod
 
-BANNER = f"PlyGate {__version__} — preview-grade laminate pre-screen (never certification evidence)"
+BANNER = f"PlyGate {__version__} — preview-grade laminate pre-screen (never FAA certification evidence)"
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="plygate", description=BANNER)
     sub = parser.add_subparsers(dest="command", required=True)
-    chk = sub.add_parser("check", help="screen a laminate config and emit a certificate")
+    chk = sub.add_parser("check", help="screen a laminate config and emit a screening report (certificate.json)")
     chk.add_argument("config", type=Path, help="laminate config YAML")
     chk.add_argument("--out", type=Path, default=Path("results"),
                      help="output directory (default: results/)")
@@ -72,7 +72,7 @@ def main(argv=None):
     print(f"\n==== VERDICT: {cert['verdict']} ====")
     for r in cert.get("reasons", []):
         print(f"  - {r}")
-    print(f"certificate: {path}")
+    print(f"screening report: {path}")
     return cert["exit_code"]
 
 
