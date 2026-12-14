@@ -1,0 +1,103 @@
+# PlyGate built-in sandwich core library.
+#
+# TYPICAL VALUES from a maker's public handbook, for screening studies and for
+# reproducing its worked example.  THEY ARE NOT DESIGN VALUES.  A program
+# screens with its own controlled core data: put it in a file of this form and
+# point at it with `sandwich: {core_file: ...}`, or define the core inline.
+#
+# Units: moduli and strengths in MPa, density in kg/m3, cell size in mm.
+#   ec_mpa   compressive modulus through the thickness (stabilized)
+#   fc_mpa   stabilized compressive strength
+#   gl_mpa, gw_mpa     plate shear modulus in the ribbon (L) and transverse (W) directions
+#   fsl_mpa, fsw_mpa   plate shear strength in the L and W directions
+cores:
+
+  Al-3003-5.2-1/4:
+    aliases: [3003-5.2-1/4, 5.2-1/4-3003]
+    type: honeycomb
+    description: "3003 aluminium honeycomb, 5.2 lb/ft3, 1/4 in cell"
+    density_kg_m3: 83
+    cell_size_mm: 6.35
+    ec_mpa: 1000
+    fc_mpa: 4.6
+    gl_mpa: 440
+    gw_mpa: 220
+    fsl_mpa: 2.4
+    fsw_mpa: 1.5
+    basis: "Typical values at room temperature from the maker's handbook, which notes that the exact cell sizes are the imperial ones. Not minimum or design values: shear properties in particular fall with core thickness and with temperature."
+    source: "Hexcel Composites, HexWeb Honeycomb Sandwich Design Technology (publication AGU 075b, 2000), Appendix I: typical values at room temperature. https://hexcel.com/wp-content/uploads/2026/01/Honeycomb_Sandwich_Design_Technology.pdf"
+
+  Al-5052-3.1-3/16:
+    aliases: [5052-3.1-3/16, 3.1-3/16-5052]
+    type: honeycomb
+    description: "5052 aluminium honeycomb, 3.1 lb/ft3, 3/16 in cell"
+    density_kg_m3: 50
+    cell_size_mm: 4.7625
+    ec_mpa: 517
+    fc_mpa: 2.3
+    gl_mpa: 310
+    gw_mpa: 152
+    fsl_mpa: 1.45
+    fsw_mpa: 0.9
+    basis: "Typical values at room temperature from the maker's handbook, which notes that the exact cell sizes are the imperial ones. Not minimum or design values: shear properties in particular fall with core thickness and with temperature."
+    source: "Hexcel Composites, HexWeb Honeycomb Sandwich Design Technology (publication AGU 075b, 2000), Appendix I: typical values at room temperature. https://hexcel.com/wp-content/uploads/2026/01/Honeycomb_Sandwich_Design_Technology.pdf"
+
+  Al-5052-4.5-1/8:
+    aliases: [5052-4.5-1/8, 4.5-1/8-5052]
+    type: honeycomb
+    description: "5052 aluminium honeycomb, 4.5 lb/ft3, 1/8 in cell"
+    density_kg_m3: 72
+    cell_size_mm: 3.175
+    ec_mpa: 1034
+    fc_mpa: 4.2
+    gl_mpa: 483
+    gw_mpa: 214
+    fsl_mpa: 2.3
+    fsw_mpa: 1.5
+    basis: "Typical values at room temperature from the maker's handbook, which notes that the exact cell sizes are the imperial ones. Not minimum or design values: shear properties in particular fall with core thickness and with temperature."
+    source: "Hexcel Composites, HexWeb Honeycomb Sandwich Design Technology (publication AGU 075b, 2000), Appendix I: typical values at room temperature. https://hexcel.com/wp-content/uploads/2026/01/Honeycomb_Sandwich_Design_Technology.pdf"
+
+  HRH10-3.0-1/8:
+    aliases: [HRH-10-1/8-3.0, Nomex-3.0-1/8]
+    type: honeycomb
+    description: "HRH-10 Nomex (aramid) honeycomb, 3.0 lb/ft3, 1/8 in cell"
+    density_kg_m3: 48
+    cell_size_mm: 3.175
+    ec_mpa: 138
+    fc_mpa: 2.4
+    gl_mpa: 40
+    gw_mpa: 25.0
+    fsl_mpa: 1.25
+    fsw_mpa: 0.73
+    basis: "Typical values at room temperature from the maker's handbook, which notes that the exact cell sizes are the imperial ones. Not minimum or design values: shear properties in particular fall with core thickness and with temperature."
+    source: "Hexcel Composites, HexWeb Honeycomb Sandwich Design Technology (publication AGU 075b, 2000), Appendix I: typical values at room temperature. https://hexcel.com/wp-content/uploads/2026/01/Honeycomb_Sandwich_Design_Technology.pdf"
+
+  HRH10-4.0-1/8:
+    aliases: [HRH-10-1/8-4.0, Nomex-4.0-1/8]
+    type: honeycomb
+    description: "HRH-10 Nomex (aramid) honeycomb, 4.0 lb/ft3, 1/8 in cell"
+    density_kg_m3: 64
+    cell_size_mm: 3.175
+    ec_mpa: 190
+    fc_mpa: 3.9
+    gl_mpa: 63
+    gw_mpa: 35.0
+    fsl_mpa: 2.0
+    fsw_mpa: 1.0
+    basis: "Typical values at room temperature from the maker's handbook, which notes that the exact cell sizes are the imperial ones. Not minimum or design values: shear properties in particular fall with core thickness and with temperature."
+    source: "Hexcel Composites, HexWeb Honeycomb Sandwich Design Technology (publication AGU 075b, 2000), Appendix I: typical values at room temperature. https://hexcel.com/wp-content/uploads/2026/01/Honeycomb_Sandwich_Design_Technology.pdf"
+
+  HRH10-6.0-1/8:
+    aliases: [HRH-10-1/8-6.0, Nomex-6.0-1/8]
+    type: honeycomb
+    description: "HRH-10 Nomex (aramid) honeycomb, 6.0 lb/ft3, 1/8 in cell"
+    density_kg_m3: 96
+    cell_size_mm: 3.175
+    ec_mpa: 400
+    fc_mpa: 7.7
+    gl_mpa: 85
+    gw_mpa: 50.0
+    fsl_mpa: 2.6
+    fsw_mpa: 1.5
+    basis: "Typical values at room temperature from the maker's handbook, which notes that the exact cell sizes are the imperial ones. Not minimum or design values: shear properties in particular fall with core thickness and with temperature."
+    source: "Hexcel Composites, HexWeb Honeycomb Sandwich Design Technology (publication AGU 075b, 2000), Appendix I: typical values at room temperature. https://hexcel.com/wp-content/uploads/2026/01/Honeycomb_Sandwich_Design_Technology.pdf"

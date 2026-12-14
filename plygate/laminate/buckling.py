@@ -179,6 +179,114 @@ class Panel:
         return 1.0 / mu_max
 
 
+class ShearPanel:
+    """A simply supported panel that also deforms in transverse shear: a sandwich.
+
+    First-order shear deformation theory.  Besides the deflection w there are
+    two rotations, and the transverse shear strains w,x + φx and w,y + φy are
+    resisted by the shear stiffnesses Sx and Sy (N/m):
+
+        w  = Σ W_mn sin(mπx/a) sin(nπy/b)
+        φx = Σ X_mn cos(mπx/a) sin(nπy/b)
+        φy = Σ Y_mn sin(mπx/a) cos(nπy/b)
+
+    The bend-twist terms D16/D26 and the shear load Nxy are kept.  The rotations
+    are eliminated once, which leaves an eigenvalue problem in W of the same
+    form as the thin-plate one.  As Sx, Sy grow the result tends to `Panel`'s;
+    as the panel grows the load tends to the shear crimping load."""
+
+    def __init__(self, D, shear, a, b, terms=None):
+        sx, sy = (float(v) for v in shear)
+        mx, my = terms or default_terms(a, b)
+
+        def one_d(n_terms, length):
+            nodes, weights = np.polynomial.legendre.leggauss(6 * n_terms + 48)
+            x = 0.5 * length * (nodes + 1.0)
+            wts = 0.5 * length * weights
+            k = np.arange(1, n_terms + 1)[:, None]
+            w = math.pi / length
+            th = k * w * x[None, :]
+            f = {"s": np.sin(th), "ds": k * w * np.cos(th),
+                 "c": np.cos(th), "dc": -k * w * np.sin(th)}
+            return lambda p, q: (f[p] * wts) @ f[q].T
+
+        X, Y = one_d(mx, a), one_d(my, b)
+
+        def kr(px, qx, py, qy):
+            return np.kron(X(px, qx), Y(py, qy))
+
+        d11, d12, d16 = D[0, 0], D[0, 1], D[0, 2]
+        d22, d26, d66 = D[1, 1], D[1, 2], D[2, 2]
+        k_ww = sx * kr("ds", "ds", "s", "s") + sy * kr("s", "s", "ds", "ds")
+        k_wx = sx * kr("ds", "c", "s", "s")
+        k_wy = sy * kr("s", "s", "ds", "c")
+        a16 = d16 * kr("dc", "c", "s", "ds")
+        k_xx = (d11 * kr("dc", "dc", "s", "s") + d66 * kr("c", "c", "ds", "ds")
+                + a16 + a16.T + sx * kr("c", "c", "s", "s"))
+        a26 = d26 * kr("s", "ds", "dc", "c")
+        k_yy = (d22 * kr("s", "s", "dc", "dc") + d66 * kr("ds", "ds", "c", "c")
+                + a26 + a26.T + sy * kr("s", "s", "c", "c"))
+        k_xy = (d12 * kr("dc", "s", "s", "dc") + d66 * kr("c", "ds", "ds", "c")
+                + d16 * kr("dc", "ds", "s", "c") + d26 * kr("c", "s", "ds", "dc"))
+        k_rr = np.block([[k_xx, k_xy], [k_xy.T, k_yy]])
+        k_wr = np.hstack([k_wx, k_wy])
+        lr = cholesky(0.5 * (k_rr + k_rr.T), lower=True)
+        half = solve_triangular(lr, k_wr.T, lower=True)
+        k_eff = k_ww - half.T @ half
+        self._L = cholesky(0.5 * (k_eff + k_eff.T), lower=True)
+        self._gx = kr("ds", "ds", "s", "s")
+        self._gy = kr("s", "s", "ds", "ds")
+        gxy = kr("ds", "s", "s", "ds")
+        self._gxy = gxy + gxy.T
+        self._cache = {}
+
+    factor = Panel.factor
+    _solve = Panel._solve
+
+
+def shear_deformable_closed_form(D, shear, a, b, nx=0.0, ny=0.0, max_waves=40):
+    """Exact λ for a specially orthotropic simply supported shear-deformable
+    panel under Nx/Ny (compression negative): for each wave pair the rotations
+    are eliminated from the 3x3 mode stiffness.  An independent cross-check of
+    `ShearPanel`."""
+    sx, sy = shear
+    best = math.inf
+    for m in range(1, max_waves + 1):
+        for n in range(1, max_waves + 1):
+            al, be = m * math.pi / a, n * math.pi / b
+            demand = -(nx * al * al + ny * be * be)
+            if demand <= 0:
+                continue
+            s11 = sx * al * al + sy * be * be
+            s12, s13 = sx * al, sy * be
+            s22 = D[0, 0] * al * al + D[2, 2] * be * be + sx
+            s23 = (D[0, 1] + D[2, 2]) * al * be
+            s33 = D[2, 2] * al * al + D[1, 1] * be * be + sy
+            det = s22 * s33 - s23 * s23
+            cap = s11 - (s12 * (s33 * s12 - s23 * s13) + s13 * (s22 * s13 - s23 * s12)) / det
+            best = min(best, cap / demand)
+    return best
+
+
+def wide_column_load(d11, shear_x, length):
+    """Buckling load per unit width of a simply supported wide column with
+    transverse shear: 1/N = 1/N_bending + 1/N_shear."""
+    euler = math.pi ** 2 * d11 / length ** 2
+    return euler / (1.0 + euler / shear_x)
+
+
+def crimping_factor(shear, nx=0.0, ny=0.0, nxy=0.0):
+    """Load factor at which the in-plane load reaches the core's shear stiffness
+    in some direction (shear crimping): the short-wavelength limit of the
+    shear-deformable panel.  It reduces to N = Sx, N = Sy and Nxy = sqrt(Sx Sy)
+    for the three loads acting alone."""
+    sx, sy = (float(v) for v in shear)
+    m = np.array([[-nx / sx, -nxy / math.sqrt(sx * sy)],
+                  [-nxy / math.sqrt(sx * sy), -ny / sy]])
+    top = float(np.linalg.eigvalsh(m)[-1])
+    return 1.0 / top if top > 1e-300 else math.inf
+
+
 def orthotropic_closed_form(D, a, b, nx=0.0, ny=0.0, max_waves=40):
     """Exact λ for a specially orthotropic simply supported panel under
     Nx/Ny (compression negative).  Used as an independent cross-check."""

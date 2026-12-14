@@ -79,7 +79,9 @@ def longest_run(plies):
     best_len, best_angle, run = 0, None, 0
     prev = None
     for p in plies:
-        run = run + 1 if (prev is not None and abs(p.angle_deg - prev) < _TOL) else 1
+        # plies on the two sides of a sandwich core are not adjacent
+        same = prev is not None and abs(p.angle_deg - prev) < _TOL and not p.gap_below
+        run = run + 1 if same else 1
         prev = p.angle_deg
         if run > best_len:
             best_len, best_angle = run, p.angle_deg
@@ -190,7 +192,8 @@ def evaluate(plies, A, B, D, settings):
 
     # ---- angle step ----------------------------------------------------------
     max_step = float(cfg["max_angle_step_deg"])
-    steps = [_angle_diff(plies[i].angle_deg, plies[i + 1].angle_deg) for i in range(n - 1)]
+    steps = [_angle_diff(plies[i].angle_deg, plies[i + 1].angle_deg) for i in range(n - 1)
+             if not plies[i + 1].gap_below] or [0.0]
     worst = max(steps) if steps else 0.0
     add("angle_step", worst <= max_step + _TOL,
         f"angle change between adjacent plies is at most {max_step:g}°"

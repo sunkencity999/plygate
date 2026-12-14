@@ -24,6 +24,7 @@ class Ply:
     material: str = ""
     alpha1: float = 0.0   # 1/K
     alpha2: float = 0.0
+    gap_below: float = 0.0   # m of empty space under this ply (a sandwich core)
 
 
 def reduced_stiffness(e1, e2, g12, nu12):
@@ -53,20 +54,34 @@ def transformed_stiffness(q, angle_deg):
 
 
 def interfaces(plies):
-    """z-coordinates of the ply interfaces, bottom to top (len = n + 1)."""
+    """z-coordinates of the ply interfaces, bottom to top (len = n + 1), for a
+    stack with no gaps."""
     t = np.array([p.thickness for p in plies])
     h = t.sum()
     return np.concatenate(([0.0], np.cumsum(t))) - h / 2.0
 
 
+def bounds(plies):
+    """(z_bottom, z_top) of every ply, measured from the middle of the whole
+    stack.  A ply's `gap_below` is space under it that carries no in-plane load:
+    the core of a sandwich."""
+    z0, z1, z = [], [], 0.0
+    for p in plies:
+        z += p.gap_below
+        z0.append(z)
+        z += p.thickness
+        z1.append(z)
+    return np.array(z0) - z / 2.0, np.array(z1) - z / 2.0
+
+
 def abd(plies):
     """Return (A, B, D) in N/m, N, N·m."""
-    z = interfaces(plies)
+    zb, zt = bounds(plies)
     A = np.zeros((3, 3)); B = np.zeros((3, 3)); D = np.zeros((3, 3))
     for k, p in enumerate(plies):
         qb = transformed_stiffness(reduced_stiffness(p.e1, p.e2, p.g12, p.nu12),
                                    p.angle_deg)
-        z0, z1 = z[k], z[k + 1]
+        z0, z1 = zb[k], zt[k]
         A += qb * (z1 - z0)
         B += qb * (z1 ** 2 - z0 ** 2) / 2.0
         D += qb * (z1 ** 3 - z0 ** 3) / 3.0
@@ -116,14 +131,14 @@ def free_thermal_strain(ply, delta_t=1.0):
 def thermal_resultants(plies, delta_t=1.0):
     """Equivalent thermal force and moment resultants (N_T, M_T) for a uniform
     temperature change: the loads that would produce the same strains."""
-    z = interfaces(plies)
+    zb, zt = bounds(plies)
     n_t = np.zeros(3); m_t = np.zeros(3)
     for k, p in enumerate(plies):
         qb = transformed_stiffness(reduced_stiffness(p.e1, p.e2, p.g12, p.nu12),
                                    p.angle_deg)
         force = qb @ free_thermal_strain(p, delta_t)
-        n_t += force * (z[k + 1] - z[k])
-        m_t += force * (z[k + 1] ** 2 - z[k] ** 2) / 2.0
+        n_t += force * (zt[k] - zb[k])
+        m_t += force * (zt[k] ** 2 - zb[k] ** 2) / 2.0
     return n_t, m_t
 
 
@@ -134,13 +149,13 @@ def ply_states(plies, eps0, kappa, delta_t=0.0):
     stress comes from the part of the strain that is not free thermal expansion.
 
     Returns a list of dicts with laminate-axis and material-axis values."""
-    z = interfaces(plies)
+    zb, zt = bounds(plies)
     out = []
     for k, p in enumerate(plies):
         qb = transformed_stiffness(reduced_stiffness(p.e1, p.e2, p.g12, p.nu12),
                                    p.angle_deg)
         free = free_thermal_strain(p, delta_t) if delta_t else 0.0
-        for where, zz in (("bottom", z[k]), ("top", z[k + 1])):
+        for where, zz in (("bottom", zb[k]), ("top", zt[k])):
             eps = eps0 + zz * kappa
             sig = qb @ (eps - free)
             out.append({
@@ -173,3 +188,15 @@ def principal_strains(eps):
     centre = 0.5 * (ex + ey)
     radius = np.hypot(0.5 * (ex - ey), 0.5 * gxy)
     return centre + radius, centre - radius, 2.0 * radius
+
+
+def rotated_stiffness(C, angle_deg):
+    """A 3x3 plane stiffness (Q, A or D, engineering shear, bend-twist terms
+    included) expressed in axes turned by `angle_deg` from the axes it is given
+    in: C' = T C T^T with T the stress transformation."""
+    t = np.radians(angle_deg)
+    c, s = np.cos(t), np.sin(t)
+    T = np.array([[c * c, s * s, 2 * s * c],
+                  [s * s, c * c, -2 * s * c],
+                  [-s * c, s * c, c * c - s * s]])
+    return T @ np.asarray(C, dtype=float) @ T.T
