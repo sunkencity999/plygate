@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "plygate"
-version = "0.2.0"
+version = "0.3.0"
 description = "Go/no-go pre-screen for composite laminate layups: design rules, first-ply-failure margins and panel buckling in real units, plus a learned-solver drape preview. Protects validated-FEA capacity; never FAA certification evidence."
 readme = "README.md"
 license = { text = "Apache-2.0" }

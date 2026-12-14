@@ -1,4 +1,4 @@
-# Design screen example 5 of 5: load cases from a table, in three environments.
+# Design screen example 5 of 8: load cases from a table, in three environments.
 #
 # The loads come from wing-skin-loads.csv, the kind of table a finite element
 # model exports: one row per panel and load case.  This config uses the rows

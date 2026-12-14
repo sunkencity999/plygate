@@ -1,4 +1,4 @@
-# Design screen example 6 of 6: what temperature does to a laminate.
+# Design screen example 6 of 8: what temperature does to a laminate.
 #
 # A four-ply unsymmetric patch, cured at 177 °C and used at room temperature.
 # With thermal expansion coefficients on the material and a `thermal:` section,

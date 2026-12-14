@@ -1,4 +1,4 @@
-# Design screen example 3 of 4: a 0-degree-heavy layup with design-rule problems.
+# Design screen example 3 of 8: a 0-degree-heavy layup with design-rule problems.
 # Margins are large, but the layup has no 90-degree plies and a block of six
 # 0-degree plies -> MARGINAL, with the rule and its handbook source in the report.
 name: spar-cap-rule-violations

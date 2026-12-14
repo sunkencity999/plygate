@@ -77,14 +77,16 @@ _PLY = {"angle", "material", "thickness_mm"}
 SPAN_THICKNESS_OK = 50.0        # at or above: thin-plate buckling is trusted
 SPAN_THICKNESS_MIN = 20.0       # below: buckling is not evaluated at all
 
+_UNSTIFFENED_ONLY = "curved panels, stiffener interaction and postbuckling"
 NOT_COVERED = [
     "notches, holes and bolted joints (bearing, bypass, open-hole strength), "
     "except through the design strain cutoffs you supply",
     "impact damage and damage tolerance, except through the design strain cutoffs "
     "you supply",
     "moisture swelling, and any environment the material data has no condition for",
-    "ply drops, tapers and free-edge interlaminar stresses",
-    "curved panels, stiffener interaction and postbuckling",
+    "ply drops and tapers (`plygate zones` applies the drop-off rules between "
+    "zones; nothing computes the stresses there) and free-edge interlaminar stresses",
+    _UNSTIFFENED_ONLY,
     "transverse shear and through-thickness stresses",
     "fatigue, creep and manufacturing defects",
     "progressive failure after the first ply fails",
@@ -1732,7 +1734,10 @@ def evaluate(spec: ScreenSpec, config_path=None):
     env_status = "marginal" if any(f["severity"] == "marginal" for f in findings) else "ok"
     report["envelope"] = {"status": env_status, "findings": findings}
     report["checks"] = checks
-    report["not_covered"] = (NOT_COVERED
+    # a stiffened panel's own list says what about stiffeners is and is not covered
+    base = [("curved panels" if spec.stiffened is not None and x is _UNSTIFFENED_ONLY else x)
+            for x in NOT_COVERED]
+    report["not_covered"] = (base
                              + (SANDWICH_NOT_COVERED if spec.sandwich is not None else [])
                              + (STIFFENED_NOT_COVERED if spec.stiffened is not None else []))
     if "fail" in statuses:

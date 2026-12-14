@@ -33,7 +33,7 @@ EXAMPLES = REPO / "examples"
 esc = html.escape
 
 PAGES = [("index", "Overview"), ("playground", "Try it"), ("tutorial", "Tutorial"),
-         ("evidence", "Evidence"), ("reference", "Reference")]
+         ("guide", "Guides"), ("evidence", "Evidence"), ("reference", "Reference")]
 # scripts each page loads after site.js (generated data files first)
 PAGE_SCRIPTS = {
     "index": ["view3d.js", "assets/drape-mesh.js", "drape3d.js"],
@@ -412,6 +412,14 @@ SCREEN_BLURBS = {
     "skin-panel-buckling-fail": "The same panel with 2.7 times the compression. Strength still has margin; the panel buckles below the required load.",
     "spar-cap-rule-violations": "A 0°-heavy layup with large margins but no 90° plies and a block of six 0° plies. Flagged for review with the handbook rule it breaks.",
     "thick-fitting-out-of-range": "A thick, short panel (span/thickness 12). Strength is checked; buckling is declined, because thin-plate theory would be tens of percent optimistic.",
+    "wing-skin-loads-table": "Nine load cases read from a loads table, in room-temperature, hot-wet and cold conditions. The report ranks them and names the case that governs each check.",
+    "patch-thermal-warp": "An unsymmetric [0<sub>2</sub>/90<sub>2</sub>] patch cooled from a 177 °C cure. Cooling alone uses about two thirds of the transverse strength of the 90° plies, so a small handling load starts matrix cracking by this linear estimate, and the patch warps.",
+    "floor-panel-sandwich": "Four-ply faces on a 12.7 mm aramid honeycomb core: face strength, buckling with core shear, wrinkling, intracell buckling, shear crimping and core shear.",
+    "stiffened-skin-blade": "A 16-ply skin with four blade stiffeners under compression and shear: load share, panel buckling with discrete stiffeners, wall buckling, crippling and the column check.",
+}
+ZONE_BLURBS = {
+    "wing-skin-zones": "Three zones of a skin, 20, 16 and 12 plies. The first boundary follows every drop-off rule; the second drops neighbouring plies, steps Poisson's ratio too far and is 0.4 mm short.",
+    "skin-ply-table": "The same kind of part from a ply table, where every ply has a name, so the dropped plies are known and not inferred. Both boundaries are clean.",
 }
 DRAPE_BLURBS = {
     "sane-laminate": "A [0/90] two-ply sheet with a stiff bond and robust bending. Settles, stays bonded, and returns after the stability probe kicks it.",
@@ -437,6 +445,18 @@ def screen_numbers(r):
     lam = r.get("laminate") or {}
     if lam:
         bits.insert(0, f"{lam['ply_count']} plies, {lam['thickness_mm']:.2f} mm")
+    return "<br>".join(esc(b) for b in bits)
+
+
+def zone_numbers(r):
+    zones = r.get("zones") or []
+    bits = [f"{len(zones)} zones: " + ", ".join(str(z["ply_count"]) for z in zones) + " plies"]
+    for tr in r.get("transitions") or []:
+        flagged = [x["id"].replace("_", " ") for x in tr.get("rules", [])
+                   if x["status"] in ("fail", "marginal")]
+        a, b = tr["between"]
+        bits.append(f"{a} to {b}: {tr['plies_dropped']} plies dropped, "
+                    + (", ".join(flagged) if flagged else "all rules pass"))
     return "<br>".join(esc(b) for b in bits)
 
 
@@ -603,6 +623,8 @@ def main():
         "{{MATERIALS_TABLE}}": materials_table(),
         "{{RULES_TABLE}}": rules_table(),
         "{{SCREEN_GALLERY}}": gallery(list(SCREEN_BLURBS), SCREEN_BLURBS, screen_numbers),
+        "{{ZONE_GALLERY}}": gallery(list(ZONE_BLURBS), ZONE_BLURBS, zone_numbers),
+        "{{N_SCREEN_EXAMPLES}}": str(len(SCREEN_BLURBS)),
         "{{DRAPE_GALLERY}}": gallery(list(DRAPE_BLURBS), DRAPE_BLURBS, drape_numbers, images=True),
         "{{DRAPE_3D}}": drape_viewer(),
         "{{N_DEMO_CASES}}": str(demo_case_count()),
@@ -618,6 +640,10 @@ def main():
         "tutorial": ("PlyGate tutorial: your first screen in ten minutes",
                      "Install PlyGate, write a config from a material datasheet, run the screen, read "
                      "the report and act on each verdict."),
+        "guide": ("PlyGate guides: loads, environments, sandwich, stiffened panels and zones",
+                  "Load cases from the finite element model, hot-wet design values, cure stress, "
+                  "sandwich and stiffened panels, a search that repairs a failing layup, Nastran "
+                  "and ply-table exchange, and ply drop-off rules between zones."),
         "evidence": ("PlyGate evidence: what it has been checked against",
                      "Every published value PlyGate reproduces, comparisons with NASA and NCAMP "
                      "laboratory measurements, and where the theory stops."),

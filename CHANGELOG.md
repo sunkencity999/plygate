@@ -1,6 +1,99 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.3.0 (unreleased)
+
+Eight additions that take the design screen from one flat panel with typed-in
+loads to the panels of a part. Each one adds method choices taken from public
+handbooks and reports; they are settings or documented assumptions, listed
+under "Not verified" below and in the guides
+(`docs/guide.html#review`).
+
+### Added
+- **Loads from the finite element model.** `loads_file:` reads a loads table
+  (CSV, one row per panel and load case, in N/mm, lbf/in or N/m); `--loads`
+  on `screen`, `batch` and `suggest` does the same from the command line, and
+  `batch --all-panels` screens every config against every panel.
+  `plygate f06-loads` reduces the shell element forces of a Nastran printed
+  output file (CQUAD4/8/R, CTRIA3/6/R) to that table. The report ranks the
+  load cases and names the one that governs each check.
+- **Environmental conditions and basis values.** A material can carry one
+  property set per condition (`conditions:`), each with its temperature and
+  optional design strain cutoffs, and each load case names its condition. The
+  built-in IM7/8552 has RTD, CTD and ETW sets from NCAMP NCP-RP-2009-028, and
+  `IM7/8552-B-basis` has the published B-basis strengths.
+- **Cure and thermal residual stress.** With expansion coefficients on the
+  material and a `thermal:` section, the residual stress of cooling is added
+  to every load case, and the laminate's expansion coefficients, the share of
+  strength the residual stress uses and the warp of an unsymmetric stack are
+  reported.
+- **Sandwich panels** (`sandwich:`): faces at their true separation, panel
+  buckling with the core's transverse shear flexibility, face wrinkling,
+  intracell buckling, shear crimping and core shear (`qx`, `qy` on a load
+  case). A core library of six honeycombs (`plygate cores`).
+- **Stiffened panels** (`stiffened:`): blade, tee and hat stiffeners. Load
+  share at uniform strain, panel buckling by a Rayleigh-Ritz model with
+  discrete stiffeners, stiffener strength, wall buckling, crippling by the
+  MIL-HDBK-17-3F preliminary-design curves, and Euler-Johnson column buckling
+  of a stiffener with its skin.
+- **`plygate suggest`**: searches for the lightest change to a failing layup
+  that passes every check and rule (reorder, add, then remove plies), writes
+  it as a config and screens it.
+- **Layup exchange.** `plygate import-layup` writes configs from Nastran
+  PCOMP, PCOMPG, MAT8 and MAT1 cards (small, large and free field,
+  continuations, INCLUDE, `LAM = SYM`) or from a ply table saved as CSV;
+  `plygate export-layup` writes a laminate as PCOMP and MAT8 cards or a ply
+  table.
+- **Zone-to-zone rules** (`plygate zones`, `kind: zones`): which plies end
+  between neighbouring zones, checked against seven drop-off rules cited to
+  MIL-HDBK-17-3F and the NASA guideline review (continuity, surface plies,
+  adjacent drops, angle pairs, symmetry, Poisson mismatch, transition length),
+  with a ply map in the report. Zones come from a config, a ply table with
+  zone columns, or the PCOMP properties of a Nastran deck, where the mesh says
+  which zones touch.
+- **Validation**: 24 benchmarks, 313 values (was 17 and 169). New: cure
+  residual stress (NASA RP-1351, Tsai and Hahn, a cross-ply worked example),
+  cold-dry and hot-wet laminates and open-hole strength (NCAMP), buckling
+  with transverse shear (Phan/Reddy), the Hexcel sandwich worked example, and
+  stiffened-panel buckling under compression and shear against the finite
+  element results of NASA TP-2215 (18 cases, −0.8% to +6.0%).
+- Four more design-screen examples and two zone examples under `configs/`,
+  with their reports under `examples/`.
+- A "Guides" page on the site, one section per addition.
+- Tests: 515 (was 302).
+
+### Changed
+- `plygate check` and `plygate batch` also run zones configs.
+- The "not covered" list in a report now depends on what was screened:
+  sandwich and stiffened panels add their own items.
+
+### Not verified in this release
+- **The new mechanics defaults have not been reviewed by a stress group**:
+  the sandwich wrinkling coefficient (0.33 honeycomb, 0.5 foam) and
+  intracell coefficient, the core shear interaction, the stiffened-panel model
+  (no postbuckling, uniform-strain load share, simply supported stiffener
+  walls, crippling on an estimated compression strength), the linear elastic
+  residual stress with the cure temperature as stress-free, and the severities
+  of the seven zone rules, including reading ply continuity as a rule.
+- The stiffened-panel buckling model runs up to 6% above the NASA TP-2215
+  finite element results for a thick blade. Sandwich and stiffened-panel
+  checks are compared with published analyses, not with measured panel
+  failures.
+- The ply-table reader has not been run on files exported by CATIA or
+  Fibersim (none were available). The Nastran readers have been run on
+  excerpts of public pyNastran sample decks and output files, not on a
+  production model.
+- The built-in environmental and B-basis values are public NCAMP data for one
+  material; fiber compression and shear B-basis values are estimates the
+  report flags. The core values are typical handbook values. None are
+  program allowables.
+- Agreement with Joby validated FEA or test results. No such comparison has
+  been made.
+- Windows: the 0.3 code has been run on macOS only so far; CI runs the tests
+  and the validation suite on Linux, macOS and Windows when it is pushed.
+- The drape preview is unchanged from 0.2 and still has not been re-run on an
+  NVIDIA GPU. The new site page was checked in Chrome only.
+
+## 0.2.0 (2026-12-13)
 
 ### Added
 - **Design screen** (`plygate screen`): classical laminate theory in real

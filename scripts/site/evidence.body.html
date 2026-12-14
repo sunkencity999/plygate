@@ -7,7 +7,7 @@
 
 <section id="summary">
   <h2>The short version</h2>
-  <p class="lede">The design screen reproduces published laminate-analysis results to four figures, matches NASA's own buckling analysis within 0.5%, and lands within 5% of measured laminate stiffness and within 13% of measured buckling loads. Its strength check is a first-ply-failure check, which is not a strength prediction; the data below shows by how much.</p>
+  <p class="lede">The design screen reproduces published laminate-analysis results to four figures, matches NASA's own buckling analysis within 0.5%, and lands within 5% of measured laminate stiffness and within 13% of measured buckling loads. Its cure-stress, sandwich and stiffened-panel checks reproduce published analyses: stiffened-panel buckling is within 6% of NASA's finite element results under compression and shear. Its strength check is a first-ply-failure check, which is not a strength prediction; the data below shows by how much.</p>
   {{TILES}}
   <pre class="code"><span class="c"># reproduce everything on this page</span>
 plygate validate                 <span class="c"># every value, published vs computed</span>
@@ -75,9 +75,12 @@ python -m pytest                 <span class="c"># the same benchmarks run as te
     <h3>Open items, stated plainly</h3>
     <ul>
       <li><strong>No comparison with your validated FEA.</strong> Everything above is public data. Whether the screen catches the layups <em>your</em> analysts reject is a question only your own past results can answer. The next section is how to answer it.</li>
-      <li><strong>No hot/wet, no notches, no damage.</strong> All measured comparisons are unnotched coupons at room temperature, dry. Open-hole, bearing, compression-after-impact and environmental effects are outside the screen.</li>
-      <li><strong>Mechanics defaults need your stress group's review.</strong> The factor of safety, the choice of Tsai-Wu, treating matrix cracking as FAIL, the 10% rule and the thickness thresholds are defaults chosen from public handbooks. They are settings, and the people who own your analysis methods should set them.</li>
-      <li><strong>The drape preview has no physical validation</strong>, and its v{{VERSION}} changes were exercised on CPU only: on an Apple-silicon Mac and, for all eight examples, on a Windows Server CI machine, where every verdict matched. It has not been run on an NVIDIA GPU since v0.1, and never on one under Windows.</li>
+      <li><strong>No notches, no damage, and one material's environments.</strong> The cold-dry and hot-wet comparisons are stiffness of unnotched IM7/8552 laminates from one public database. Open-hole, bearing and compression-after-impact are outside the screen; the open-hole rows above are there to show how far unnotched first-ply failure sits above a notched strength.</li>
+      <li><strong>Sandwich and stiffened panels are checked against analysis, not test.</strong> The sandwich checks reproduce a handbook worked example and published shear-deformable buckling solutions. The stiffened-panel buckling model is compared with the finite element results of NASA TP-2215, and runs up to 6% above them for a thick blade. The wrinkling coefficient, the crippling curves and the column check have not been compared with measured panel failures here.</li>
+      <li><strong>Cure stress is the linear elastic estimate.</strong> It reproduces published laminate-theory results; those over-state the residual stress in a real cured part, where some of it relaxes.</li>
+      <li><strong>The zone rules are rules.</strong> They are tested for doing what the handbooks say, not for predicting where a ply drop delaminates. The ply-table reader has not been run on files exported by CATIA or Fibersim, and the Nastran reader has been run on public sample decks, not on a production model.</li>
+      <li><strong>Mechanics defaults need your stress group's review.</strong> The factor of safety, the choice of Tsai-Wu, treating matrix cracking as FAIL, the 10% rule, the thickness thresholds, the sandwich coefficients, the stiffened-panel assumptions and the zone-rule severities are defaults chosen from public handbooks. They are settings, and the people who own your analysis methods should set them. <a href="guide.html#review">The list</a>.</li>
+      <li><strong>The drape preview has no physical validation</strong>, and its v0.2 changes were exercised on CPU only: on an Apple-silicon Mac and, for all eight v0.2 examples, on a Windows Server CI machine, where every verdict matched. It has not been run on an NVIDIA GPU since v0.1, and never on one under Windows.</li>
       <li><strong>One measured specimen per laminate</strong> in the NASA buckling series, and the public strength data are means, not basis values.</li>
     </ul>
   </div>

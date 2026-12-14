@@ -1,4 +1,4 @@
-# Design screen example 4 of 4: a thick, short panel.
+# Design screen example 4 of 8: a thick, short panel.
 # Span/thickness is 12, where thin-plate buckling theory over-predicts by tens
 # of percent, so PlyGate declines to give a buckling margin -> MARGINAL with the
 # reason, instead of a confident wrong number.  Strength is still checked.

@@ -4,7 +4,7 @@
 #   scripts/run_demos.sh                 # uses `plygate` from the active environment
 #   PLYGATE_GPU=<uuid> scripts/run_demos.sh   # pin the drape runs to one GPU
 #
-# The design-screen examples take milliseconds.  The four drape previews take
+# The design-screen and zone examples take milliseconds.  The four drape previews take
 # about 10 s each on an NVIDIA GPU and a few minutes each on CPU.
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,11 +16,16 @@ command -v plygate >/dev/null 2>&1 || { echo "plygate not found: activate the en
 
 out="$repo/examples"
 status=0
-for cfg in configs/screen/*.yaml configs/sane-laminate.yaml configs/extreme-anisotropy.yaml \
+for cfg in configs/screen/*.yaml configs/zones/*.yaml configs/zones/*.csv \
+           configs/sane-laminate.yaml configs/extreme-anisotropy.yaml \
            configs/stiff-bond-transient.yaml configs/hybrid-rescue.yaml; do
   [[ -f "$cfg" ]] || continue
   echo "================ $cfg ================"
-  plygate check "$cfg" --out "$out"
+  if [[ "$cfg" == *.csv ]]; then
+    plygate zones "$cfg" --out "$out"      # a ply table with zone columns
+  else
+    plygate check "$cfg" --out "$out"
+  fi
   code=$?
   echo "---- exit code: $code ----"
   # 4 (ERROR) and 5 (INVALID_CONFIG) mean the run itself broke

@@ -18,7 +18,7 @@ it exists to keep doomed candidates out of the validated-FEA queue.
 import sys
 from pathlib import Path
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 # Make the vendored NeDO package importable as `nedo`.
 _VENDOR = Path(__file__).resolve().parent / "_vendor"

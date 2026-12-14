@@ -1,4 +1,4 @@
-# Design screen example 7 of 7: a sandwich panel.
+# Design screen example 7 of 8: a sandwich panel.
 #
 # `layup` is one face, written from its outer surface toward the core.  The
 # other face is its mirror image unless `sandwich: top_face:` says otherwise.

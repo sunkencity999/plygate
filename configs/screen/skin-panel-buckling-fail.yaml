@@ -1,4 +1,4 @@
-# Design screen example 2 of 4: the same panel, 2.7x the compression.
+# Design screen example 2 of 8: the same panel, 2.7x the compression.
 # Strength still has margin; the panel buckles below the required load -> FAIL.
 # This is the kind of candidate the screen stops before it reaches the FEA queue.
 name: skin-panel-buckling-fail

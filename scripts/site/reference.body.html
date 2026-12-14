@@ -1,6 +1,6 @@
 <header class="pagehead"><div class="wrap">
   <h1>Reference</h1>
-  <p>Commands, config schema, report fields, verdict logic, design rules and the built-in material library.</p>
+  <p>Commands, config schema, loads tables, zones configs, report fields, verdict logic, design rules and the built-in material and core libraries.</p>
 </div></header>
 
 <main><div class="wrap">
@@ -9,6 +9,8 @@
 <ol>
   <li><a href="#commands">Commands and exit codes</a></li>
   <li><a href="#screen-config">Design screen config</a></li>
+  <li><a href="#loads-table">Loads table</a></li>
+  <li><a href="#zones-config">Zones config and rules</a></li>
   <li><a href="#verdict">How the verdict is decided</a></li>
   <li><a href="#rules">Layup design rules</a></li>
   <li><a href="#methods">Methods</a></li>
@@ -22,12 +24,18 @@
   <div class="tablewrap"><table>
     <thead><tr><th>Command</th><th>What it does</th></tr></thead>
     <tbody>
-      <tr><td class="mono">plygate screen &lt;config&gt;</td><td>Design screen: layup rules, first-ply-failure margins, panel buckling.</td></tr>
+      <tr><td class="mono">plygate screen &lt;config&gt;</td><td>Design screen: layup rules, first-ply-failure margins, panel buckling, and the sandwich or stiffened-panel checks where the config asks for them. <code>--loads CSV</code> and <code>--loads-panel ID</code> take the load cases from a loads table.</td></tr>
       <tr><td class="mono">plygate drape &lt;config&gt;</td><td>Drape preview: learned solver plus quasi-static polish.</td></tr>
-      <tr><td class="mono">plygate check &lt;config&gt;</td><td>Runs whichever of the two the config describes.</td></tr>
-      <tr><td class="mono">plygate batch &lt;folder or files&gt;</td><td>Screens every config and writes <code>batch_summary.html</code>, <code>.csv</code> and <code>.json</code>. Tallies agreement with any <code>known_outcome</code> entries.</td></tr>
+      <tr><td class="mono">plygate zones &lt;file&gt;</td><td>Zone check: ply continuity and drop-off rules between the zones of a part. Takes a zones config, a ply table with zone columns, or a Nastran deck (<code>--units</code>). <code>--adjacent A:B</code> says which zones touch.</td></tr>
+      <tr><td class="mono">plygate check &lt;config&gt;</td><td>Runs whichever of the three the config describes.</td></tr>
+      <tr><td class="mono">plygate suggest &lt;config&gt;</td><td>Searches for the lightest change to a failing layup that passes, writes it as a config and screens it. <code>--max-added N</code>, <code>--loads CSV</code>, <code>--loads-panel ID</code>.</td></tr>
+      <tr><td class="mono">plygate f06-loads &lt;f06&gt; --panels FILE</td><td>Reduces the shell element forces of a Nastran printed output file to a loads table. <code>--reduce mean</code> (default), <code>elements</code> or <code>both</code>. The table is in the model's units.</td></tr>
+      <tr><td class="mono">plygate import-layup &lt;file&gt;</td><td>Writes design-screen configs from Nastran PCOMP/PCOMPG cards (<code>--units si|mm|in</code>, <code>--pid</code>) or a ply table (<code>--zone</code>, <code>--column ROLE=HEADER</code>). <code>--list</code> shows what the file holds; <code>--material</code> uses a library material.</td></tr>
+      <tr><td class="mono">plygate export-layup &lt;config&gt;</td><td>Writes a config's laminate as Nastran PCOMP and MAT8 cards (<code>--to nastran</code>, <code>--units</code>, <code>--pid</code>, <code>--mid</code>, <code>--large-field</code>) or a ply table (<code>--to csv</code>).</td></tr>
+      <tr><td class="mono">plygate batch &lt;folder or files&gt;</td><td>Screens every config and writes <code>batch_summary.html</code>, <code>.csv</code> and <code>.json</code>. Tallies agreement with any <code>known_outcome</code> entries. <code>--loads CSV</code> takes every config's load cases from a loads table (the rows whose panel is its name); <code>--all-panels</code> screens each config once for every panel in it.</td></tr>
       <tr><td class="mono">plygate validate [--summary] [--out DIR]</td><td>Recomputes every published benchmark. Exit 0 if all are within tolerance, 4 otherwise.</td></tr>
-      <tr><td class="mono">plygate materials [name] [--file F]</td><td>Lists the material library, or shows one material with its source.</td></tr>
+      <tr><td class="mono">plygate materials [name] [--file F]</td><td>Lists the material library, or shows one material with its conditions and source.</td></tr>
+      <tr><td class="mono">plygate cores [name] [--file F]</td><td>Lists the sandwich core library, or shows one core with its source.</td></tr>
     </tbody>
   </table></div>
   <p>Common options: <code>--out DIR</code> (default <code>results/</code>; output goes to <code>DIR/&lt;name&gt;/</code>), <code>--no-html</code>, and for drape runs <code>--no-render</code> and <code>--weights FILE</code>. Set <code>PLYGATE_DEBUG=1</code> for a traceback on errors.</p>
@@ -58,7 +66,12 @@
       <tr><td class="mono">plies</td><td><code>layup</code> or <code>plies</code></td><td>Explicit list, for hybrids: each item has <code>angle</code> and optionally <code>material</code> and <code>thickness_mm</code>.</td></tr>
       <tr><td class="mono">ply_thickness_mm</td><td>no</td><td>Overrides the material's ply thickness for every ply.</td></tr>
       <tr><td class="mono">panel</td><td>no</td><td><code>a_mm</code> (along x), <code>b_mm</code>, and <code>edges</code>: <code>simply_supported</code> (default), <code>clamped_x_ends</code>, <code>clamped_y_ends</code> or <code>clamped</code>. Needed for buckling.</td></tr>
-      <tr><td class="mono">loads</td><td>no</td><td>List of load cases: <code>name</code>, <code>type</code> (<code>limit</code> or <code>ultimate</code>), <code>nx</code>, <code>ny</code>, <code>nxy</code> in N/mm (tension positive), <code>mx</code>, <code>my</code>, <code>mxy</code> in N·mm/mm.</td></tr>
+      <tr><td class="mono">loads</td><td>no</td><td>List of load cases: <code>name</code>, <code>type</code> (<code>limit</code> or <code>ultimate</code>), <code>nx</code>, <code>ny</code>, <code>nxy</code> in N/mm (tension positive), <code>mx</code>, <code>my</code>, <code>mxy</code> in N·mm/mm, <code>qx</code>, <code>qy</code> in N/mm (transverse shear, used by the sandwich core check), <code>condition</code> and <code>delta_t_c</code>.</td></tr>
+      <tr><td class="mono">loads_file</td><td>no</td><td>A <a href="#loads-table">loads table</a>: a path, or <code>path</code>, <code>panel</code> (default: the config's name) and <code>units</code>. Its cases are added to <code>loads</code>.</td></tr>
+      <tr><td class="mono">condition</td><td>no</td><td>The environmental condition for load cases that name none, such as <code>ETW</code>. The material must have it.</td></tr>
+      <tr><td class="mono">thermal</td><td>no</td><td><code>cure_temperature_c</code> and <code>service_temperature_c</code>, or <code>delta_t_c</code>. Adds residual stress to every load case; needs the material's expansion coefficients. A condition's own <code>temperature_c</code> or a load case's <code>delta_t_c</code> takes precedence.</td></tr>
+      <tr><td class="mono">sandwich</td><td>no</td><td>Makes <code>layup</code> one face of a sandwich. See below.</td></tr>
+      <tr><td class="mono">stiffened</td><td>no</td><td>Makes <code>layup</code> the skin of a stiffened panel. See below. Not together with <code>sandwich</code>.</td></tr>
       <tr><td class="mono">criteria</td><td>no</td><td>See below.</td></tr>
       <tr><td class="mono">rules</td><td>no</td><td>Severity per rule and the numeric limits. See <a href="#rules">design rules</a>.</td></tr>
       <tr><td class="mono">notes</td><td>no</td><td>Free text, copied into the report.</td></tr>
@@ -74,7 +87,38 @@
       <tr><td class="mono">xt_mpa, xc_mpa</td><td>MPa</td><td>Fiber-direction tension and compression strength, both positive.</td></tr>
       <tr><td class="mono">yt_mpa, yc_mpa</td><td>MPa</td><td>Transverse tension and compression strength, both positive.</td></tr>
       <tr><td class="mono">s12_mpa</td><td>MPa</td><td>In-plane shear strength. Give all five strengths or none.</td></tr>
+      <tr><td class="mono">alpha1_per_c, alpha2_per_c</td><td>1/°C</td><td>Thermal expansion along and across the fibers. Needed only for <code>thermal</code>.</td></tr>
+      <tr><td class="mono">condition, temperature_c</td><td></td><td>The name of the condition the base values are for (such as <code>RTD</code>) and its temperature.</td></tr>
+      <tr><td class="mono">conditions</td><td></td><td>A mapping of condition name to the fields that differ in it, plus optional <code>temperature_c</code> and <code>design_strain</code> cutoffs for that condition.</td></tr>
       <tr><td class="mono">density_kg_m3, description, source, basis</td><td></td><td>Optional. Density gives areal mass; the text fields are copied into the report.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Sandwich</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">core</td><td>required</td><td>A name from <code>plygate cores</code>, or an inline mapping: <code>type</code> (<code>honeycomb</code> or <code>foam</code>), <code>ec_mpa</code>, <code>gl_mpa</code>, <code>gw_mpa</code>, <code>fsl_mpa</code>, <code>fsw_mpa</code> (or <code>g_mpa</code>, <code>fs_mpa</code> for an isotropic core), <code>cell_size_mm</code>, <code>density_kg_m3</code>.</td></tr>
+      <tr><td class="mono">core_file</td><td>built-in library</td><td>Path to your own core library.</td></tr>
+      <tr><td class="mono">core_thickness_mm</td><td>required</td><td>Core thickness.</td></tr>
+      <tr><td class="mono">ribbon_direction</td><td>x</td><td><code>x</code> or <code>y</code>: where the core's stiffer (L) direction points.</td></tr>
+      <tr><td class="mono">top_face</td><td>mirror of <code>layup</code></td><td>The other face, written from the core outward, when the two differ.</td></tr>
+      <tr><td class="mono">wrinkling_factor</td><td>0.33 honeycomb, 0.5 foam</td><td>Coefficient of the face wrinkling stress.</td></tr>
+      <tr><td class="mono">dimpling_factor</td><td>2.0</td><td>Coefficient of the intracell buckling stress.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Stiffened</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">pitch_mm, length_mm</td><td>required</td><td>Stiffener spacing, and the panel length along the stiffeners (between ribs or frames).</td></tr>
+      <tr><td class="mono">stiffener_count or width_mm</td><td>required (one)</td><td>The panel is count × pitch wide, with a stiffener half a pitch from each side. More than eight stiffeners are modelled as eight.</td></tr>
+      <tr><td class="mono">end_fixity</td><td>1.0</td><td>Column end-fixity coefficient (1 = pinned ends).</td></tr>
+      <tr><td class="mono">stiffener.type</td><td>required</td><td><code>blade</code>, <code>tee</code> or <code>hat</code>.</td></tr>
+      <tr><td class="mono">stiffener.layup, cap_layup</td><td>layup required</td><td>The laminate of the stiffener's walls; <code>cap_layup</code> for a tee's flange or a hat's crown when it differs.</td></tr>
+      <tr><td class="mono">stiffener.height_mm</td><td>required</td><td>Height above the skin surface.</td></tr>
+      <tr><td class="mono">stiffener.flange_width_mm, crown_width_mm, web_angle_deg, foot_width_mm</td><td></td><td>Tee flange width; hat crown width and web angle; total width of the attached foot.</td></tr>
+      <tr><td class="mono">stiffener.material, ply_thickness_mm</td><td>the skin's</td><td>Material of the stiffener when it differs.</td></tr>
+      <tr><td class="mono">stiffener.fcu_mpa</td><td>estimated</td><td>Laminate compression strength used by the crippling curves. Without it, the first-ply compression strength of the wall is used.</td></tr>
     </tbody>
   </table></div>
   <h3>Criteria</h3>
@@ -92,15 +136,62 @@
   </table></div>
 </section>
 
+<section id="loads-table">
+  <h2>Loads table</h2>
+  <p>CSV, one row per panel and load case. Columns are matched by name, in any order; blank cells are zero.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Column</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">panel</td><td>Which panel the row is for. Optional when the table holds one panel.</td></tr>
+      <tr><td class="mono">load_case</td><td>Name of the case. Required.</td></tr>
+      <tr><td class="mono">type</td><td><code>limit</code> (default) or <code>ultimate</code>.</td></tr>
+      <tr><td class="mono">condition</td><td>Environmental condition of the case, from the material's conditions.</td></tr>
+      <tr><td class="mono">nx, ny, nxy</td><td>Running loads, tension positive, in the laminate axes.</td></tr>
+      <tr><td class="mono">mx, my, mxy</td><td>Running moments, laminate-theory sign.</td></tr>
+      <tr><td class="mono">qx, qy</td><td>Transverse shear.</td></tr>
+      <tr><td class="mono">delta_t_c</td><td>Temperature change from the stress-free state for this case.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Units: <code>n_mm</code> (N/mm and N, the default), <code>lbf_in</code> (lbf/in and lbf) or <code>n_m</code> (N/m and N), named in <code>loads_file.units</code>. <code>plygate f06-loads</code> writes this format; its panels file has the columns <code>panel</code> and <code>elements</code> (ids, or <code>1001 THRU 1024</code>).</p>
+</section>
+
+<section id="zones-config">
+  <h2>Zones config and rules</h2>
+  <pre class="code">kind: zones
+name: wing-skin-zones
+material: IM7/8552                <span class="c"># or material_file, ply_thickness_mm, as in a screen config</span>
+zones:
+  root: "[45/-45/0_2/90/45/-45/90/0/90]s"
+  mid: {layup: "[45/-45/0/90/45/-45/0/90]s"}       <span class="c"># or plies: [...], or config: other.yaml</span>
+transitions:                      <span class="c"># default: consecutive zones touch</span>
+  - {between: [root, mid], length_mm: 40, direction: primary}    <span class="c"># or secondary</span>
+rules:
+  adjacent_drops: marginal        <span class="c"># fail | marginal | info | off</span>
+  max_poisson_mismatch: 0.1</pre>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Rule</th><th>Default</th><th>What it asks</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">continuity</td><td>fail</td><td>Every ply of the thinner zone continues into the thicker one.</td></tr>
+      <tr><td class="mono">surface_plies</td><td>fail</td><td>The outer plies are continuous.</td></tr>
+      <tr><td class="mono">adjacent_drops</td><td>marginal</td><td>No two dropped plies are neighbours in the stack.</td></tr>
+      <tr><td class="mono">angle_pairs</td><td>marginal</td><td>+θ and −θ plies are dropped together.</td></tr>
+      <tr><td class="mono">symmetry</td><td>marginal</td><td>A symmetric laminate stays symmetric.</td></tr>
+      <tr><td class="mono">poisson_mismatch</td><td>marginal</td><td>Poisson's ratios differ by less than <code>max_poisson_mismatch</code> (0.1).</td></tr>
+      <tr><td class="mono">taper</td><td>marginal</td><td>The transition is long enough: 20:1 across the primary load direction, 10:1 across a secondary one, at most two plies and 0.25 mm per drop, drops 5.1 mm apart. Information only when no length is given.</td></tr>
+    </tbody>
+  </table></div>
+  <p>The verdict comes from the boundary rules. Each zone's own layup-rule findings are listed for information; screen the zone as a design-screen config for its verdict. Sources and the limits of this check are in <a href="guide.html#zones">guide 8</a>.</p>
+</section>
+
 <section id="verdict">
   <h2>How the verdict is decided</h2>
   <ol>
     <li><strong>OUT_OF_ENVELOPE</strong> if a material is non-physical (1 − ν12·ν21 ≤ 0). Nothing else is computed.</li>
-    <li><strong>FAIL</strong> if any of these is true: a strength, design strain or buckling margin of safety is negative; a design rule set to <code>fail</code> is broken.</li>
+    <li><strong>FAIL</strong> if any of these is true: a strength, design strain or buckling margin of safety is negative in any load case; a sandwich or stiffener mode (wrinkling, intracell buckling, crimping, core shear; stiffener strength, wall buckling, crippling, column) has a negative margin; a design rule set to <code>fail</code> is broken.</li>
     <li><strong>MARGINAL</strong> if there is no FAIL and any of these is true: a margin of safety is below <code>marginal_margin</code>; a design rule set to <code>marginal</code> is broken; the laminate is unsymmetric and buckling was evaluated; the panel's span-to-thickness ratio is below 50; a matrix-mode failure was downgraded by <code>matrix_failure: marginal</code>.</li>
     <li><strong>PASS</strong> otherwise. The reason line lists exactly which checks were run, so a rules-only PASS is not mistaken for a strength PASS.</li>
   </ol>
-  <p>Margin of safety = (strength ratio or buckling load factor) ÷ factor of safety − 1.</p>
+  <p>Margin of safety = (strength ratio or buckling load factor) ÷ factor of safety − 1. Sandwich instabilities, stiffener wall buckling, crippling and the column use the buckling factor of safety; core shear and stiffener strength use the strength one.</p>
 </section>
 
 <section id="rules">
@@ -118,6 +209,12 @@
   <p>Maximum stress; maximum strain (ultimate strains taken as strength ÷ modulus); Tsai-Hill with the strength matching the sign of each stress; Tsai-Wu with F12 = −0.5·√(F11·F22); Hashin (1980) plane-stress, with transverse shear strength taken as Yc/2. All are evaluated per ply surface and reported as a strength ratio.</p>
   <h3>Buckling</h3>
   <p>Rayleigh-Ritz on a flat rectangular panel with uniform in-plane loads Nx, Ny and Nxy. The series keeps the bend-twist terms D16 and D26. Simply supported edges use sine functions; clamped edges use functions with zero slope at the edge. For unsymmetric laminates the bending stiffness is reduced to D − B·A⁻¹·B, which the benchmarks show to be exact to conservative by up to 12%. The series converges from above, so a small unconservatism remains for strongly anisotropic panels; the committed tests hold it under 1% for the cases checked.</p>
+  <h3>Environment and temperature</h3>
+  <p>Each load case is evaluated with the property set of its condition. Thermal residual stress is the linear elastic laminate-theory result for a uniform temperature change from the stress-free state, added to the mechanical stress of each ply; for an unsymmetric stack the free curvature and a warp estimate over the panel are reported. Moisture swelling is not modelled.</p>
+  <h3>Sandwich</h3>
+  <p>Faces at their true separation, the core carrying no in-plane load. Panel buckling by Rayleigh-Ritz with first-order transverse shear in the core. Face wrinkling on honeycomb σ = 0.33·E<sub>f</sub>·√(E<sub>c</sub>·t<sub>f</sub> / (E<sub>f</sub>·t<sub>c</sub>)), and on foam σ = 0.5·(E<sub>f</sub>·E<sub>c</sub>·G<sub>c</sub>)<sup>1/3</sup> (the NASA CR-1457 lower bounds), with the face modulus taken from the face laminate's own bending stiffness. Intracell buckling σ = 2·E<sub>f</sub>/(1 − ν²)·(t<sub>f</sub>/s)², shear crimping when the in-plane load reaches G<sub>c</sub>·h²/t<sub>c</sub>, and core shear τ = Q/h against the L and W strengths. Under combined loads the wrinkling check works on the face's principal stresses with the interaction R<sub>minor</sub>³ + R<sub>major</sub> = 1.</p>
+  <h3>Stiffened panels</h3>
+  <p>Axial load shared between skin and stiffeners at uniform strain. Panel buckling by Rayleigh-Ritz on the skin plate with each stiffener a discrete line of bending stiffness, torsional stiffness and axial force. Wall buckling of each stiffener element as a long orthotropic plate (MIL-HDBK-17-3F Eq. 5.7.1.3 and 5.7.1.5). Crippling by the MIL-HDBK-17-3F preliminary-design curves: F<sub>cc</sub>/F<sub>cu</sub> = 1.63·(b/t)<sup>−0.717</sup> with one edge free and 11.0·(b/t)<sup>−1.124</sup> with none, capped at 1. Column buckling of one stiffener with its skin strip by Euler, with the Johnson parabola below the transition.</p>
   <h3>Thin-laminate range</h3>
   <div class="tablewrap"><table>
     <thead><tr><th>Span ÷ thickness</th><th>Buckling check</th><th>Basis</th></tr></thead>
@@ -129,23 +226,24 @@
   </table></div>
   <p class="small">Figures from published shear-deformable results for a [0/90/90/0] plate with E1/E2 = 40. See <a href="evidence.html#limits">Evidence</a>.</p>
   <h3>Not covered</h3>
-  <p>Notches, holes and bolted joints; impact and damage tolerance; environment and statistical basis beyond the single knockdown; ply drops, tapers and free-edge stresses; curved panels, stiffeners and postbuckling; transverse shear and through-thickness stresses; fatigue, creep and manufacturing defects; progressive failure after the first ply.</p>
+  <p>Notches, holes, bolted and bonded joints; impact and damage tolerance; moisture swelling and any environment the material data has no condition for; free-edge and interlaminar stresses, including at ply drops; curved panels and postbuckling; through-thickness stresses; fatigue, creep and manufacturing defects; progressive failure after the first ply. Sandwich: core crushing, the face-to-core bond, inserts, ramps and closeouts, core properties at temperature. Stiffened panels: skin-stiffener separation, run-outs, bending and pressure, distortion of the stiffener section. Every report lists what applied to it.</p>
 </section>
 
 <section id="materials" class="wide">
   <h2>Material library</h2>
   <div class="caution"><p><strong>Published typical or mean values, not design allowables.</strong> Each set is traced to a public document. They are for screening studies and for reproducing benchmarks. Sets from different sources for the same material differ and must not be mixed. A certification program screens with its own controlled data through <code>material_file:</code> or an inline material.</p></div>
   {{MATERIALS_TABLE}}
+  <p>The IM7/8552 entries carry RTD, CTD and ETW property sets; <code>IM7/8552-B-basis</code> has B-basis strengths with mean moduli. The sandwich core library (<code>plygate cores</code>) has six honeycomb cores, three aluminium and three aramid, with typical values from the maker's handbook.</p>
   <p class="small"><code>plygate materials &lt;name&gt;</code> prints the full record with the source URL. NCAMP data carries FAA policy standing (memo AIR100-2010-120-003) for programs that follow the NCAMP process and show equivalency; using these mean values in a screen does not make use of that standing.</p>
 </section>
 
 <section id="report">
   <h2>Report format</h2>
-  <p><code>screening_report.json</code>, schema version 2.0. Both screens share the top level:</p>
+  <p><code>screening_report.json</code>, schema version 2.0. Every report shares the top level:</p>
   <div class="tablewrap"><table>
     <thead><tr><th>Field</th><th>Content</th></tr></thead>
     <tbody>
-      <tr><td class="mono">schema_version, report_type, kind</td><td><code>kind</code> is <code>design_screen</code> or <code>drape_preview</code>.</td></tr>
+      <tr><td class="mono">schema_version, report_type, kind</td><td><code>kind</code> is <code>design_screen</code>, <code>zone_check</code> or <code>drape_preview</code>.</td></tr>
       <tr><td class="mono">disclaimer</td><td>The never-certification-evidence statement.</td></tr>
       <tr><td class="mono">provenance</td><td><code>run_id</code>, <code>created_utc</code>, <code>plygate_version</code>, <code>git_commit</code>, <code>python</code>, <code>platform</code>, <code>packages</code>, <code>config_file</code>, <code>config_sha256</code>.</td></tr>
       <tr><td class="mono">config</td><td>The fully resolved input, including the material values and their source.</td></tr>
@@ -154,7 +252,7 @@
       <tr><td class="mono">verdict, reasons, exit_code</td><td>The result, in words and as the process exit code.</td></tr>
     </tbody>
   </table></div>
-  <p>Design screen reports add <code>laminate</code> (ply count, thickness, expanded stacking sequence, share by angle, effective moduli, A/B/D) and <code>not_covered</code>. Their <code>checks</code> are <code>design_rules</code>, <code>strength</code>, <code>design_strain</code> and <code>buckling</code>. Drape reports add <code>runtime</code> (device, package versions, checkpoint name and SHA-256, wall-clock), <code>hold</code>, and where relevant <code>attribution</code>. Their <code>checks</code> are <code>static_residual</code>, <code>interlayer_gap</code>, <code>energy_constancy</code> and <code>stability_probe</code>, plus information-only blocks.</p>
+  <p>Design screen reports add <code>laminate</code> (ply count, thickness, expanded stacking sequence, share by angle, effective moduli, A/B/D) and <code>not_covered</code>. Their <code>checks</code> are <code>design_rules</code>, <code>strength</code>, <code>design_strain</code> and <code>buckling</code>, plus <code>sandwich</code> or <code>stiffened</code> where the config has that section; <code>laminate</code> gains <code>thermal</code>, <code>sandwich</code> or <code>stiffened</code> blocks to match. Zone-check reports hold <code>zones</code>, <code>transitions</code> (dropped plies and one result per rule) and <code>ply_map</code>. Drape reports add <code>runtime</code> (device, package versions, checkpoint name and SHA-256, wall-clock), <code>hold</code>, and where relevant <code>attribution</code>. Their <code>checks</code> are <code>static_residual</code>, <code>interlayer_gap</code>, <code>energy_constancy</code> and <code>stability_probe</code>, plus information-only blocks.</p>
   <p>Version 0.1 wrote this file as <code>certificate.json</code>. It was renamed because the output is not a certificate of anything.</p>
 </section>
 
