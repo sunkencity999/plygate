@@ -1,10 +1,18 @@
-# Demo (c): the delaminating stiff-bond case -> expected FAIL with gap evidence.
-# k=1000 bond at stock bending, screened transient-only (polish: none) — the
-# exact configuration where experiments 003/004 measured optimizer-injected
-# numerical delamination: ~2.2-2.7 mm/s interlayer gap growth and elastic
-# energy rising with no physical source, while velocities stay at mm/s and
-# "look settled" (the velocity-is-a-liar case). The screening report must catch it
-# on gap + energy + residual, never velocity.
+# Drape demo (c): a solver artifact, caught and labelled -> expected FAIL with
+# "attribution: solver_artifact_possible".
+#
+# This is the SAME laminate as demo (d), hybrid-rescue, screened with the
+# learned solver alone (polish: none).  The learned transient never reaches
+# static equilibrium here: experiments 003/004 measured interlayer gap growth
+# of 2.2-2.7 mm/s and elastic energy rising with no physical source, while
+# velocities stayed at mm/s and "looked settled".  PlyGate catches that on gap,
+# energy and residual (never velocity) and returns FAIL.
+#
+# Read the FAIL correctly: it is a statement about this solver setting, not
+# about the laminate.  Demo (d) runs the identical laminate with the
+# quasi-static polish and passes.  The report says so in its reasons, and the
+# envelope warns up front that `polish: none` verdicts cannot be attributed to
+# the laminate.
 name: stiff-bond-transient
 laminate:
   plies: 2

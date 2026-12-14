@@ -139,6 +139,7 @@ def qs_lbfgs_step(solver, state, control, iter_cap, tol, compute_energy, ls_stat
     x = state.candidate.detach().clone()
     energy, terms = total_energy(solver, state, x)
     g, res = _free_grad(solver, state, x, pinned, nfree)
+    res_start = res
     S, Y, rho = deque(maxlen=history), deque(maxlen=history), deque(maxlen=history)
     used = 0
     backtracks = 0
@@ -178,6 +179,7 @@ def qs_lbfgs_step(solver, state, control, iter_cap, tol, compute_energy, ls_stat
     # cautionary tale); in qs mode prediction == positions anyway.
     state.candidate = x
     solver.finish(state)
-    extra = {"residual_rms": res, "inner_iters": used,
-             "lbfgs_backtracks": backtracks, "lbfgs_ls_fail": fails}
+    extra = {"residual_rms": res, "residual_rms_start": res_start,
+             "inner_iters": used, "lbfgs_backtracks": backtracks,
+             "lbfgs_ls_fail": fails}
     return (terms if compute_energy else {}), extra

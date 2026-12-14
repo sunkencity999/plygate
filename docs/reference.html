@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlyGate reference: config, report and rules</title>
+<meta name="description" content="Config schema, report fields, verdict logic, exit codes, design rules and the built-in material library.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="topnav"><div class="wrap">
+  <a class="brand" href="index.html">PlyGate</a>
+  <nav aria-label="Site"><a href="index.html">Overview</a><a href="playground.html">Try it</a><a href="tutorial.html">Tutorial</a><a href="evidence.html">Evidence</a><a href="reference.html" aria-current="page">Reference</a></nav>
+  <span class="ver">v0.2.0</span>
+</div></div>
+<header class="pagehead"><div class="wrap">
+  <h1>Reference</h1>
+  <p>Commands, config schema, report fields, verdict logic, design rules and the built-in material library.</p>
+</div></header>
+
+<main><div class="wrap">
+
+<div class="toc"><strong>On this page</strong>
+<ol>
+  <li><a href="#commands">Commands and exit codes</a></li>
+  <li><a href="#screen-config">Design screen config</a></li>
+  <li><a href="#verdict">How the verdict is decided</a></li>
+  <li><a href="#rules">Layup design rules</a></li>
+  <li><a href="#methods">Methods</a></li>
+  <li><a href="#materials">Material library</a></li>
+  <li><a href="#report">Report format</a></li>
+  <li><a href="#drape-config">Drape preview config and limits</a></li>
+</ol></div>
+
+<section id="commands">
+  <h2>Commands and exit codes</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Command</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">plygate screen &lt;config&gt;</td><td>Design screen: layup rules, first-ply-failure margins, panel buckling.</td></tr>
+      <tr><td class="mono">plygate drape &lt;config&gt;</td><td>Drape preview: learned solver plus quasi-static polish.</td></tr>
+      <tr><td class="mono">plygate check &lt;config&gt;</td><td>Runs whichever of the two the config describes.</td></tr>
+      <tr><td class="mono">plygate batch &lt;folder or files&gt;</td><td>Screens every config and writes <code>batch_summary.html</code>, <code>.csv</code> and <code>.json</code>. Tallies agreement with any <code>known_outcome</code> entries.</td></tr>
+      <tr><td class="mono">plygate validate [--summary] [--out DIR]</td><td>Recomputes every published benchmark. Exit 0 if all are within tolerance, 4 otherwise.</td></tr>
+      <tr><td class="mono">plygate materials [name] [--file F]</td><td>Lists the material library, or shows one material with its source.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Common options: <code>--out DIR</code> (default <code>results/</code>; output goes to <code>DIR/&lt;name&gt;/</code>), <code>--no-html</code>, and for drape runs <code>--no-render</code> and <code>--weights FILE</code>. Set <code>PLYGATE_DEBUG=1</code> for a traceback on errors.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th class="num">Exit</th><th>Verdict</th><th>About</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="num">0</td><td><span class="verdict pass">PASS</span></td><td>the laminate</td><td>Every evaluated check has margin.</td></tr>
+      <tr><td class="num">1</td><td><span class="verdict fail">FAIL</span></td><td>the laminate</td><td>At least one check failed.</td></tr>
+      <tr><td class="num">2</td><td><span class="verdict marginal">MARGINAL</span></td><td>the laminate</td><td>Thin margin, rule deviation, or reduced confidence.</td></tr>
+      <tr><td class="num">3</td><td><span class="verdict envelope">OUT OF ENVELOPE</span></td><td>the laminate</td><td>Outside what the screen can evaluate. No answer given.</td></tr>
+      <tr><td class="num">4</td><td><span class="verdict error">ERROR</span></td><td>the run</td><td>The tool failed. Not a statement about the laminate.</td></tr>
+      <tr><td class="num">5</td><td><span class="verdict error">INVALID CONFIG</span></td><td>the run</td><td>The config could not be read. No screen was run.</td></tr>
+    </tbody>
+  </table></div>
+  <p>A batch exits with the code of its worst result, in the order ERROR, INVALID_CONFIG, FAIL, OUT_OF_ENVELOPE, MARGINAL, PASS.</p>
+</section>
+
+<section id="screen-config">
+  <h2>Design screen config</h2>
+  <p>YAML. Unknown keys are errors. Units are fixed: GPa, MPa, mm, N/mm, microstrain.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Key</th><th>Required</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">name</td><td>no</td><td>Names the output folder. Defaults to the file name.</td></tr>
+      <tr><td class="mono">material</td><td>yes, unless every item in <code>plies</code> names one</td><td>A library name, or an inline mapping (fields below).</td></tr>
+      <tr><td class="mono">material_file</td><td>no</td><td>Path to your own library file, relative to the config. Names then resolve against that file instead of the built-in library.</td></tr>
+      <tr><td class="mono">layup</td><td><code>layup</code> or <code>plies</code></td><td>Stacking sequence as notation (<code>"[45/-45/0/90]2s"</code>) or a list of angles. First ply is the bottom surface.</td></tr>
+      <tr><td class="mono">plies</td><td><code>layup</code> or <code>plies</code></td><td>Explicit list, for hybrids: each item has <code>angle</code> and optionally <code>material</code> and <code>thickness_mm</code>.</td></tr>
+      <tr><td class="mono">ply_thickness_mm</td><td>no</td><td>Overrides the material's ply thickness for every ply.</td></tr>
+      <tr><td class="mono">panel</td><td>no</td><td><code>a_mm</code> (along x), <code>b_mm</code>, and <code>edges</code>: <code>simply_supported</code> (default), <code>clamped_x_ends</code>, <code>clamped_y_ends</code> or <code>clamped</code>. Needed for buckling.</td></tr>
+      <tr><td class="mono">loads</td><td>no</td><td>List of load cases: <code>name</code>, <code>type</code> (<code>limit</code> or <code>ultimate</code>), <code>nx</code>, <code>ny</code>, <code>nxy</code> in N/mm (tension positive), <code>mx</code>, <code>my</code>, <code>mxy</code> in N·mm/mm.</td></tr>
+      <tr><td class="mono">criteria</td><td>no</td><td>See below.</td></tr>
+      <tr><td class="mono">rules</td><td>no</td><td>Severity per rule and the numeric limits. See <a href="#rules">design rules</a>.</td></tr>
+      <tr><td class="mono">notes</td><td>no</td><td>Free text, copied into the report.</td></tr>
+      <tr><td class="mono">known_outcome</td><td>no</td><td><code>verdict</code> (PASS or FAIL) and <code>source</code>: what validated analysis or test concluded. Used by <code>plygate batch</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Inline material fields</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Field</th><th>Unit</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">e1_gpa, e2_gpa, g12_gpa, nu12</td><td>GPa, –</td><td>Lamina elastic constants. Required.</td></tr>
+      <tr><td class="mono">ply_thickness_mm</td><td>mm</td><td>Cured ply thickness.</td></tr>
+      <tr><td class="mono">xt_mpa, xc_mpa</td><td>MPa</td><td>Fiber-direction tension and compression strength, both positive.</td></tr>
+      <tr><td class="mono">yt_mpa, yc_mpa</td><td>MPa</td><td>Transverse tension and compression strength, both positive.</td></tr>
+      <tr><td class="mono">s12_mpa</td><td>MPa</td><td>In-plane shear strength. Give all five strengths or none.</td></tr>
+      <tr><td class="mono">density_kg_m3, description, source, basis</td><td></td><td>Optional. Density gives areal mass; the text fields are copied into the report.</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Criteria</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">failure</td><td>tsai_wu</td><td><code>tsai_wu</code>, <code>max_stress</code>, <code>max_strain</code>, <code>tsai_hill</code> or <code>hashin</code>. The report lists the strength ratio by all five regardless.</td></tr>
+      <tr><td class="mono">factor_of_safety</td><td>1.5</td><td>Applied to <code>limit</code> load cases in the strength and design strain checks. <code>ultimate</code> cases use 1.0.</td></tr>
+      <tr><td class="mono">buckling_factor_of_safety</td><td>= factor_of_safety</td><td>Applied to <code>limit</code> cases in the buckling check.</td></tr>
+      <tr><td class="mono">strength_knockdown</td><td>1.0</td><td>Multiplies every lamina strength. One number standing in for environment and statistical basis.</td></tr>
+      <tr><td class="mono">marginal_margin</td><td>0.10</td><td>A margin of safety between 0 and this is MARGINAL.</td></tr>
+      <tr><td class="mono">matrix_failure</td><td>fail</td><td><code>marginal</code>: a negative first-ply margin in a matrix-dominated mode is MARGINAL instead of FAIL, provided the fiber margin is not negative.</td></tr>
+      <tr><td class="mono">design_strain</td><td>none</td><td><code>tension</code>, <code>compression</code>, <code>shear</code> cutoffs in microstrain, compared with the laminate's principal strains at the surfaces and midplane.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="verdict">
+  <h2>How the verdict is decided</h2>
+  <ol>
+    <li><strong>OUT_OF_ENVELOPE</strong> if a material is non-physical (1 − ν12·ν21 ≤ 0). Nothing else is computed.</li>
+    <li><strong>FAIL</strong> if any of these is true: a strength, design strain or buckling margin of safety is negative; a design rule set to <code>fail</code> is broken.</li>
+    <li><strong>MARGINAL</strong> if there is no FAIL and any of these is true: a margin of safety is below <code>marginal_margin</code>; a design rule set to <code>marginal</code> is broken; the laminate is unsymmetric and buckling was evaluated; the panel's span-to-thickness ratio is below 50; a matrix-mode failure was downgraded by <code>matrix_failure: marginal</code>.</li>
+    <li><strong>PASS</strong> otherwise. The reason line lists exactly which checks were run, so a rules-only PASS is not mistaken for a strength PASS.</li>
+  </ol>
+  <p>Margin of safety = (strength ratio or buckling load factor) ÷ factor of safety − 1.</p>
+</section>
+
+<section id="rules">
+  <h2>Layup design rules</h2>
+  <p>General guidelines for preliminary layup design. Each has a severity you can set (<code>fail</code>, <code>marginal</code>, <code>info</code>, <code>off</code>) under <code>rules:</code>, and the numeric limits are settings in the same block.</p>
+  <div class="tablewrap"><table><thead><tr><th>Rule</th><th>What it checks</th><th>Default</th><th>Source</th></tr></thead><tbody><tr><td class='mono'>symmetric</td><td>The stack is mirrored about its midplane, so stretching and bending do not couple and the part does not warp on cool-down.</td><td>marginal</td><td class='small'>MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 1</td></tr><tr><td class='mono'>balanced</td><td>Every +θ ply has a −θ partner, so in-plane loads do not shear the laminate.</td><td>marginal</td><td class='small'>MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 2</td></tr><tr><td class='mono'>ten_percent</td><td>At least <code>min_percent</code> (10%) of the plies in each of 0°, +45°, −45° and 90°. Applied only to layups in that family.</td><td>marginal</td><td class='small'>MIL-HDBK-17-3F 5.6.5.2.1(2) and A-18; Bailie et al. Guideline 4</td></tr><tr><td class='mono'>max_contiguous</td><td>No more than <code>max_contiguous_plies</code> (4) adjacent plies at one angle.</td><td>marginal</td><td class='small'>MIL-HDBK-17-3F 5.6.5.2.1(3) and A-21; Bailie et al. Guideline 13</td></tr><tr><td class='mono'>max_percent</td><td>No more than <code>max_percent_limit</code> (60%) of the plies in any one direction.</td><td>info</td><td class='small'>Bailie et al. Guideline 17</td></tr><tr><td class='mono'>outer_plies_45</td><td>A ±45° ply on each outer surface.</td><td>info</td><td class='small'>MIL-HDBK-17-3F A-24; Bailie et al. Guideline 7</td></tr><tr><td class='mono'>angle_step</td><td>Adjacent plies differ by at most <code>max_angle_step_deg</code> (45°).</td><td>off</td><td class='small'>industry practice as listed in the optimisation literature; not in either handbook</td></tr></tbody></table></div>
+  <p class="small">Sources: MIL-HDBK-17-3F, Composite Materials Handbook volume 3 (2002), section 5.6.5.2 and chapter 12; Bailie, Ley and Pasricha, "A Summary and Review of Composite Laminate Design Guidelines", NASA contract NAS1-19347 Task 22 (1997). The two differ in places: the contiguous-ply limit is "four plies" in both, but the handbook also gives a 40% single-direction cap for mechanically fastened structure where Bailie gives 60%. The adjacent-angle rule is off by default because it appears in the optimisation literature as industry practice and not in either handbook, and with a 45° limit it conflicts with the handbook's advice to alternate +θ and −θ plies.</p>
+</section>
+
+<section id="methods">
+  <h2>Methods</h2>
+  <h3>Laminate analysis</h3>
+  <p>Classical laminate theory. Each ply is plane-stress orthotropic. The A, B and D matrices relate running loads and moments to midplane strains and curvatures; ply stresses are recovered at the top and bottom of every ply and rotated into the ply's own axes. Unsymmetric laminates are handled with the full coupled matrix.</p>
+  <h3>Failure criteria</h3>
+  <p>Maximum stress; maximum strain (ultimate strains taken as strength ÷ modulus); Tsai-Hill with the strength matching the sign of each stress; Tsai-Wu with F12 = −0.5·√(F11·F22); Hashin (1980) plane-stress, with transverse shear strength taken as Yc/2. All are evaluated per ply surface and reported as a strength ratio.</p>
+  <h3>Buckling</h3>
+  <p>Rayleigh-Ritz on a flat rectangular panel with uniform in-plane loads Nx, Ny and Nxy. The series keeps the bend-twist terms D16 and D26. Simply supported edges use sine functions; clamped edges use functions with zero slope at the edge. For unsymmetric laminates the bending stiffness is reduced to D − B·A⁻¹·B, which the benchmarks show to be exact to conservative by up to 12%. The series converges from above, so a small unconservatism remains for strongly anisotropic panels; the committed tests hold it under 1% for the cases checked.</p>
+  <h3>Thin-laminate range</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Span ÷ thickness</th><th>Buckling check</th><th>Basis</th></tr></thead>
+    <tbody>
+      <tr><td>50 or more</td><td>Evaluated normally</td><td>Thin-plate theory over-predicts by about 2% at 50, 0.6% at 100.</td></tr>
+      <tr><td>20 to 50</td><td>Evaluated, verdict capped at MARGINAL</td><td>Over-prediction rises to 14% at 20.</td></tr>
+      <tr><td>below 20</td><td>Not evaluated</td><td>54% at 10.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="small">Figures from published shear-deformable results for a [0/90/90/0] plate with E1/E2 = 40. See <a href="evidence.html#limits">Evidence</a>.</p>
+  <h3>Not covered</h3>
+  <p>Notches, holes and bolted joints; impact and damage tolerance; environment and statistical basis beyond the single knockdown; ply drops, tapers and free-edge stresses; curved panels, stiffeners and postbuckling; transverse shear and through-thickness stresses; fatigue, creep and manufacturing defects; progressive failure after the first ply.</p>
+</section>
+
+<section id="materials" class="wide">
+  <h2>Material library</h2>
+  <div class="caution"><p><strong>Published typical or mean values, not design allowables.</strong> Each set is traced to a public document. They are for screening studies and for reproducing benchmarks. Sets from different sources for the same material differ and must not be mixed. A certification program screens with its own controlled data through <code>material_file:</code> or an inline material.</p></div>
+  <div class="tablewrap"><table><thead><tr><th>Name</th><th class="num">E1 GPa</th><th class="num">E2 GPa</th><th class="num">G12 GPa</th><th class="num">ν12</th><th class="num">Ply mm</th><th class="num">Xt / Xc MPa</th><th class="num">Yt / Yc MPa</th><th class="num">S MPa</th><th>Basis and source</th></tr></thead><tbody><tr><td class='mono'>IM7/8552</td><td class='num'>158.5</td><td class='num'>8.96</td><td class='num'>4.69</td><td class='num'>0.316</td><td class='num'>0.183</td><td class='num'>2501 / 1716</td><td class='num'>64 / 286</td><td class='num'>91</td><td class='small'>RTD (70 F) MEAN values, normalized to 0.0072 in ply thickness. Not B-basis: the same report gives B-basis values for most properties.<br>NCAMP NCP-RP-2009-028 Rev B (2019), Hexcel 8552 IM7 Unidirectional Prepreg statistical analysis report, Table 3-1 and Section 4 (approved for public release).</td></tr><tr><td class='mono'>IM7/8552-Camanho</td><td class='num'>171.4</td><td class='num'>9.08</td><td class='num'>5.29</td><td class='num'>0.32</td><td class='num'>0.131</td><td class='num'>2326 / 1200</td><td class='num'>62 / 200</td><td class='num'>92</td><td class='small'>Mean of five specimens per ASTM test; unidirectional (not in-situ) transverse and shear strengths.<br>Camanho, Maimi, Davila, &#x27;Prediction of size effects in notched laminates using continuum damage mechanics&#x27;, NASA NTRS 20070035071, Tables 1-2.</td></tr><tr><td class='mono'>AS4/3501-6</td><td class='num'>153.7</td><td class='num'>11.00</td><td class='num'>6.90</td><td class='num'>0.32</td><td class='num'>0.130</td><td class='num'>2171 / 2013</td><td class='num'>67 / 207</td><td class='num'>110</td><td class='small'>Mean room-temperature test values; the report takes S, Xc and Yc from Sun &amp; Zhou and G12 from Daniel.<br>Sun, Quinn, Tao, &#x27;Comparative Evaluation of Failure Analysis Methods for Composite Laminates&#x27;, DOT/FAA/AR-95/109 (1996), Table 9.</td></tr><tr><td class='mono'>T700/2510</td><td class='num'>125.5</td><td class='num'>8.40</td><td class='num'>4.23</td><td class='num'>0.309</td><td class='num'>0.152</td><td class='num'>2172 / 1450</td><td class='num'>49 / 199</td><td class='num'>155</td><td class='small'>RTD (75 F) MEAN values, normalized to 0.0060 in ply thickness. Not B-basis: the same report gives B-basis values.<br>AGATE-WP3.3-033051-132 (2002), &#x27;B-Basis Design Allowables for Epoxy-Based Prepreg Toray T700GC-12K-31E/#2510 Unidirectional Tape&#x27;.</td></tr><tr><td class='mono'>T300/5208</td><td class='num'>181.0</td><td class='num'>10.30</td><td class='num'>7.17</td><td class='num'>0.28</td><td class='num'>set it</td><td class='num'>1500 / 1500</td><td class='num'>40 / 246</td><td class='num'>68</td><td class='small'>Typical values as tabulated; environment not stated. No ply thickness in the source: set `ply_thickness_mm`. A NASA lot measurement (CR-3592) found E1 = 129.4 GPa for this system, so treat this set as a textbook reference, not as a description of any particular lot.<br>Tsai &amp; Hahn, Composite Materials Workbook, AFML-TR-78-33 (1978), Tables 12 and 28.</td></tr><tr><td class='mono'>E-glass/MY750</td><td class='num'>45.6</td><td class='num'>16.20</td><td class='num'>5.83</td><td class='num'>0.278</td><td class='num'>set it</td><td class='num'>1280 / 800</td><td class='num'>40 / 145</td><td class='num'>73</td><td class='small'>Mean strengths as re-tabulated by NASA from the World-Wide Failure Exercise; the primary WWFE papers were not consulted. No ply thickness in the source: set `ply_thickness_mm`.<br>Pinho, Davila, Camanho, Iannucci, Robinson, NASA/TM-2005-213530, Table 4.</td></tr><tr><td class='mono'>Scotchply-1002</td><td class='num'>38.6</td><td class='num'>8.27</td><td class='num'>4.14</td><td class='num'>0.26</td><td class='num'>set it</td><td class='num'>1062 / 610</td><td class='num'>31 / 118</td><td class='num'>72</td><td class='small'>Typical values as tabulated; environment not stated. No ply thickness in the source: set `ply_thickness_mm`.<br>Tsai &amp; Hahn, Composite Materials Workbook, AFML-TR-78-33 (1978), Tables 12 and 28.</td></tr></tbody></table></div>
+  <p class="small"><code>plygate materials &lt;name&gt;</code> prints the full record with the source URL. NCAMP data carries FAA policy standing (memo AIR100-2010-120-003) for programs that follow the NCAMP process and show equivalency; using these mean values in a screen does not make use of that standing.</p>
+</section>
+
+<section id="report">
+  <h2>Report format</h2>
+  <p><code>screening_report.json</code>, schema version 2.0. Both screens share the top level:</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Field</th><th>Content</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">schema_version, report_type, kind</td><td><code>kind</code> is <code>design_screen</code> or <code>drape_preview</code>.</td></tr>
+      <tr><td class="mono">disclaimer</td><td>The never-certification-evidence statement.</td></tr>
+      <tr><td class="mono">provenance</td><td><code>run_id</code>, <code>created_utc</code>, <code>plygate_version</code>, <code>git_commit</code>, <code>python</code>, <code>platform</code>, <code>packages</code>, <code>config_file</code>, <code>config_sha256</code>.</td></tr>
+      <tr><td class="mono">config</td><td>The fully resolved input, including the material values and their source.</td></tr>
+      <tr><td class="mono">envelope</td><td><code>status</code> and <code>findings</code>: each finding has a severity, a check name and a message.</td></tr>
+      <tr><td class="mono">checks</td><td>One block per check, each with a <code>status</code> and its numbers and thresholds.</td></tr>
+      <tr><td class="mono">verdict, reasons, exit_code</td><td>The result, in words and as the process exit code.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Design screen reports add <code>laminate</code> (ply count, thickness, expanded stacking sequence, share by angle, effective moduli, A/B/D) and <code>not_covered</code>. Their <code>checks</code> are <code>design_rules</code>, <code>strength</code>, <code>design_strain</code> and <code>buckling</code>. Drape reports add <code>runtime</code> (device, package versions, checkpoint name and SHA-256, wall-clock), <code>hold</code>, and where relevant <code>attribution</code>. Their <code>checks</code> are <code>static_residual</code>, <code>interlayer_gap</code>, <code>energy_constancy</code> and <code>stability_probe</code>, plus information-only blocks.</p>
+  <p>Version 0.1 wrote this file as <code>certificate.json</code>. It was renamed because the output is not a certificate of anything.</p>
+</section>
+
+<section id="drape-config">
+  <h2>Drape preview config and limits</h2>
+  <pre class="code">name: my-drape
+laminate:
+  plies: 2                  <span class="c"># 1 or 2</span>
+  angles_deg: [0, 90]       <span class="c"># one fiber angle per ply</span>
+  ply: {e1: 200.0, e2: 40.0, nu12: 0.3, g12: 20.0}   <span class="c"># thickness-integrated stiffness, N/m</span>
+  bond_stiffness: 1000.0    <span class="c"># inter-ply cohesive stiffness</span>
+  bending_stiffness: 0.5    <span class="c"># hinge bending stiffness</span>
+drape:
+  mesh_n: 65                <span class="c"># 65 x 65 is the validated scene</span>
+  side_m: 1.0
+  pin_height_m: 0.8
+  duration_s: 10.0
+solver:
+  polish: qs-lbfgs          <span class="c"># or none: learned solver only (verdict cannot be attributed to the laminate)</span>
+  switch_time_s: 2.0
+  stability_probe: true</pre>
+  <div class="caution"><p><strong>These are not real-material units.</strong> The solver was characterized at one material scale (transverse stiffness 40 N/m, areal density 0.2 kg/m²). A real carbon ply in real units is about 28,000 times stiffer; version 0.1 accepted such an input and then returned a false FAIL. Version 0.2 refuses it. To screen a real layup, use the design screen.</p></div>
+  <h3>Envelope guard</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Quantity</th><th>Accepted</th><th>Marginal</th><th>Rejected</th></tr></thead>
+    <tbody>
+      <tr><td>Fiber anisotropy E1/E2</td><td>up to 50:1 (above 20:1 the solver's iteration budget is raised automatically)</td><td></td><td>above 50:1</td></tr>
+      <tr><td>Stiffness, shear stiffness, density</td><td>within 2% of the validated value</td><td>within a factor of 10</td><td>beyond a factor of 10</td></tr>
+      <tr><td>Poisson's ratio ν12</td><td>0.3</td><td>other values in [0, 0.5)</td><td>outside [0, 0.5)</td></tr>
+      <tr><td>Bond stiffness</td><td>up to 1000 (below 10 the interface is visibly compliant, and the report notes it)</td><td></td><td>above 1000</td></tr>
+      <tr><td>Bending stiffness</td><td>5.0e-5 to 0.5; 0.16 or more is the robust range</td><td>at the 5.0e-5 floor; 0.005 to 0.016 for two plies</td><td>below 5.0e-5 or above 0.5</td></tr>
+      <tr><td>Mesh and size</td><td>65 × 65, 1 m</td><td>anything else</td><td></td></tr>
+      <tr><td>Hold after the polish starts</td><td>4 s or more</td><td>shorter</td><td></td></tr>
+      <tr><td>Plies</td><td>1 or 2</td><td></td><td>3 or more</td></tr>
+    </tbody>
+  </table></div>
+  <p class="small">The table summarizes <code>plygate/envelope.py</code>, where every threshold cites the experiment that measured it. The code is authoritative.</p>
+  <h3>Checks</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Check</th><th>Pass</th><th>Fail</th></tr></thead>
+    <tbody>
+      <tr><td>Static residual</td><td>At or below 25% of the mean per-vertex gravity load (the measured single-precision floor is about 20%)</td><td>More than twice that, or not finite. Between one and two times is MARGINAL.</td></tr>
+      <tr><td>Interlayer gap</td><td>Below 1 mm and growing slower than 0.1 mm/s</td><td>Above 3.6 mm or growing faster than 0.5 mm/s</td></tr>
+      <tr><td>Elastic energy over the hold</td><td>Changes by less than 0.02 J</td><td>Rises by more than 1 J. A fall of more than 0.02 J is MARGINAL (still relaxing).</td></tr>
+      <tr><td>Stability probe</td><td>After a 0.5 mm RMS random displacement, the polish returns the residual to tolerance and the gap below 1 mm within 60 steps</td><td>Never fails a run; lowers PASS to MARGINAL</td></tr>
+    </tbody>
+  </table></div>
+  <p>Velocity is reported for information and is never a pass criterion: the research series measured states moving at millimetres per second whose force imbalance was thousands of times too large.</p>
+</section>
+
+</div></main>
+
+<footer><div class="wrap">
+  <p><strong>PlyGate output is never FAA certification evidence.</strong> It is a pre-screen that
+  protects the validated-FEA capacity that produces that evidence.</p>
+  <p>Drape preview built on the <a href="https://zhoujingyu.com/nedo/">NeDO learned optimizer</a>
+  (Zhou, Zhou, Cao, Macklin, Chen; Apache-2.0) and the
+  <a href="https://github.com/sunkencity999/nedo-experiments">nedo-experiments</a> research series.
+  PlyGate v0.2.0 · Apache License 2.0. This site is generated by
+  <code>scripts/build_site.py</code>.</p>
+</div></footer>
+<script src="site.js"></script>
+</body>
+</html>

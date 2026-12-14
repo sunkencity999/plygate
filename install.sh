@@ -47,17 +47,19 @@ elif command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi -L >/dev/null 2>&1; the
     # The default PyPI linux wheel ships CUDA; no custom index needed.
 else
     warn "No NVIDIA GPU detected — installing the CPU-only torch wheel."
-    warn "PlyGate works on CPU (same physics, same thresholds) but solves are"
-    warn "MUCH slower: the demo that takes ~9 s on an RTX-class GPU took a"
-    warn "measured 17 minutes on a 24-core CPU. All validation evidence was gathered"
-    warn "on Linux + NVIDIA."
+    warn "The design screen is unaffected. The drape preview works on CPU (same"
+    warn "physics, same thresholds) but is slower: the demo that takes ~9 s on an"
+    warn "RTX-class GPU took a measured 17 minutes on a 24-core x86 CPU and about"
+    warn "2 minutes on an Apple M4 Max."
     torch_index="https://download.pytorch.org/whl/cpu"
 fi
 
 # macOS note: there are no CUDA wheels for macOS; the plain PyPI wheel is CPU
-# (+ MPS, which PlyGate does not use). The warning above applies.
+# (+ MPS, which PlyGate does not use).
 if [[ "$(uname -s)" == "Darwin" ]]; then
-    warn "macOS: CPU-only (no CUDA on macOS). Expect long solve times."
+    warn "macOS: the drape preview runs on CPU (no CUDA on macOS). Measured on an"
+    warn "Apple M4 Max: about 2 minutes for the full demo. The design screen is"
+    warn "unaffected — it runs in milliseconds everywhere."
     torch_index=""   # default PyPI wheel is the right one on macOS
 fi
 
@@ -81,21 +83,45 @@ say "installing PlyGate + remaining dependencies ..."
 pip install .
 
 # ---- 5. Smoke test --------------------------------------------------------------
-say "smoke test: plygate --help"
-plygate --help >/dev/null || die "entry point failed — see errors above."
-say "smoke test passed."
+# A real run of each screen, not just `--help`: v0.1 reported success on
+# platforms where every solve then crashed on import.
+smoke="$(mktemp -d)"
+trap 'rm -rf "$smoke"' EXIT
 
-cat <<'EOF'
+say "smoke test 1/3: reproduce the published benchmarks (plygate validate)"
+plygate validate >/dev/null || die "the validation suite failed — see 'plygate validate' for details."
+
+say "smoke test 2/3: design screen"
+plygate screen configs/screen/skin-panel-pass.yaml --out "$smoke" >/dev/null
+code=$?
+[[ $code -eq 0 ]] || die "design screen smoke test returned exit code $code (expected 0 PASS)."
+
+say "smoke test 3/3: drape preview (small mesh; a minute or so on CPU)"
+set +e
+plygate drape configs/smoke.yaml --out "$smoke" --no-render >"$smoke/drape.log" 2>&1
+code=$?
+set -e
+# The smoke config is deliberately off the validated mesh, so MARGINAL (2) is
+# the expected verdict; 4 or 5 means the solver itself did not run.
+if [[ $code -ne 2 && $code -ne 0 ]]; then
+    tail -20 "$smoke/drape.log" >&2
+    die "drape preview smoke test returned exit code $code (expected 2 MARGINAL)."
+fi
+say "all smoke tests passed."
+
+cat <<'EOT'
 
   PlyGate installed. Next steps:
 
     source .venv/bin/activate
-    plygate check configs/sane-laminate.yaml --out results/
+    plygate screen configs/screen/skin-panel-pass.yaml --out results/
+    plygate drape  configs/sane-laminate.yaml --out results/
 
-  Exit codes: 0 PASS · 1 FAIL · 2 MARGINAL · 3 OUT_OF_ENVELOPE · 4 ERROR
-  The screening report lands at results/<name>/certificate.json with
-  before/after renders alongside it.
+  Exit codes: 0 PASS · 1 FAIL · 2 MARGINAL · 3 OUT_OF_ENVELOPE   (about the laminate)
+              4 ERROR · 5 INVALID_CONFIG                         (about the run)
+  Each run writes results/<name>/screening_report.json and a readable
+  report.html next to it.
 
   Reminder: PlyGate output is never FAA certification evidence — it is a
   pre-screen that protects validated-FEA capacity.
-EOF
+EOT

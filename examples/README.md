@@ -1,29 +1,47 @@
 # Committed example runs
 
-These are real, unedited outputs of the four demo configs, run on an NVIDIA
-RTX 5090 (shared GPU, host code path) with the vendored checkpoint:
+Unedited outputs of the eight shipped configs, produced by
+`bash scripts/run_demos.sh` with PlyGate 0.2.0. Each folder holds
+`screening_report.json` (the record) and `report.html` (the same content for
+people). The drape folders that ran a solve also hold `summary.json`, the
+measurement timeline `metrics.jsonl`, `before.png` / `after.png`, and
+`mesh.json`, the final mesh packed for the 3D viewer on the site
+(`scripts/pack_mesh.py`; positions quantized to 16 bits).
 
-```bash
-plygate check configs/<name>.yaml --out results/
-```
+## Design screen (`configs/screen/`)
 
-| example | verdict | exit | key evidence |
+| example | verdict | exit | what it shows |
 |---|---|---|---|
-| `sane-laminate/` | PASS | 0 | gap 0.182 mm, elastic drift 0.000 J, residual 9.7e-5 N RMS (tolerance 1.16e-4) |
-| `extreme-anisotropy/` | OUT_OF_ENVELOPE | 3 | envelope reject at 100:1 (validated limit 50:1); no solve attempted |
-| `stiff-bond-transient/` | FAIL | 1 | gap +2.68 mm/s → 18.3 mm, elastic +7.33 J injected, residual 14,767× tolerance |
-| `hybrid-rescue/` | PASS | 0 | exact fixed point: gap 0.190 mm, drift 0.000 J, residual at the fp32 floor; 9.5 s wall-clock |
+| `skin-panel-pass/` | PASS | 0 | 16-ply quasi-isotropic IM7/8552 panel; minimum strength margin +1.68, buckling margin +0.52 |
+| `skin-panel-buckling-fail/` | FAIL | 1 | same panel, 2.7 times the compression; buckles at 0.91 of the applied load (margin −0.39) |
+| `spar-cap-rule-violations/` | MARGINAL | 2 | 0°-heavy layup with margin to spare that breaks the 10% rule and the contiguous-ply rule |
+| `thick-fitting-out-of-range/` | MARGINAL | 2 | span-to-thickness 12: strength is checked, buckling is withheld |
 
-Each directory contains the screening report (`certificate.json`),
-`summary.json`, the measurement timeline `metrics.jsonl`, and
-`before.png`/`after.png` (the envelope-reject case has only its screening
-report — no solve was run, by design).
+These take well under a second each and give the same numbers on any machine.
 
-**On run-to-run variability (honest note):** the learned solver is host-path
-nondeterministic. In an earlier run of `stiff-bond-transient`, the blister
-instability fired mid-hold (gap excursion to ~3 mm, elastic +2.8 J), then
-*popped* and the rollout ended quiet — the on/off switching documented in
-experiment 004. That run also FAILed, caught by the hold-window checks rather
-than the final frame. The committed run shows the sustained delamination
-(+2.68 mm/s, matching experiment 004's measured +2.68 mm/s). Both behaviors
-are real; the screening report is designed to catch either.
+## Drape preview (`configs/`)
+
+| example | verdict | exit | key numbers |
+|---|---|---|---|
+| `sane-laminate/` | PASS | 0 | gap 0.18 mm, elastic energy constant, recovered from the stability probe (gap 3.17 mm back to 0.18 mm); 127 s |
+| `extreme-anisotropy/` | OUT_OF_ENVELOPE | 3 | 100:1 anisotropy against a validated limit of 50:1; no solve attempted |
+| `stiff-bond-transient/` | FAIL | 1 | learned solver only: gap growing at +2.5 mm/s to 17.4 mm, +4.3 J of elastic energy; labelled `solver_artifact_possible`; 615 s |
+| `hybrid-rescue/` | PASS | 0 | the same laminate with the default polish: gap 0.19 mm, recovered from the probe; 127 s |
+
+How these were run, and what that means:
+
+- **On CPU, on an Apple M4 Max.** CPU runs are deterministic: the same config
+  gives the same numbers again. The 0.1 examples were run on an NVIDIA RTX 5090
+  (about 10 s each). The 0.2 code has not been re-run on a GPU; when it is,
+  regenerate this folder there and expect the learned-solver numbers to differ
+  in detail, because GPU rollouts are not bit-reproducible.
+- **From an uncommitted working tree.** The provenance block in each report
+  shows `git_commit: ...-dirty`. Re-run `scripts/run_demos.sh` after the 0.2
+  commit if the committed examples should carry a clean commit id.
+- `stiff-bond-transient` and `hybrid-rescue` are one laminate screened two
+  ways. The FAIL is the learned optimizer injecting energy during a long hold
+  (experiments 003 and 004), not a finding about the laminate, and the report
+  says so.
+
+The documentation site copies these reports into `docs/examples/`
+(`python scripts/build_site.py`).

@@ -1,0 +1,40 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install (CPU torch)
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            pip install --index-url https://download.pytorch.org/whl/cpu torch
+          fi
+          pip install -e ".[test]"
+      - name: Unit tests and published benchmarks
+        run: python -m pytest -q
+      - name: Validation suite
+        run: plygate validate
+      - name: Drape solver smoke run
+        shell: bash
+        run: |
+          # GitHub runs bash with -e: capture the exit code instead of aborting on it
+          code=0
+          plygate drape configs/smoke.yaml --out results --no-render || code=$?
+          # the smoke config is off the validated mesh: MARGINAL (2) is expected
+          if [[ $code -ne 2 && $code -ne 0 ]]; then exit 1; fi

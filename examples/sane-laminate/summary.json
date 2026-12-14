@@ -2,8 +2,15 @@
   "name": "sane-laminate",
   "status": "complete",
   "failure": null,
-  "device": "cuda:0",
-  "checkpoint": "/home/sunkencity999/projects/plygate/plygate/_vendor/checkpoints/2026-12-05.pt",
+  "device": "cpu",
+  "environment": {
+    "device": "cpu",
+    "torch": "2.15.0",
+    "warp": "1.20.1",
+    "triton": false
+  },
+  "checkpoint": "2026-12-05.pt",
+  "checkpoint_sha256": "2be06733c735120e89ad008b1a79e216290a3026db9b83d5cb6389e06b3c498f",
   "n_vertices": 8450,
   "n_free": 8442,
   "n_bonds": 4225,
@@ -13,26 +20,53 @@
   "polish": "qs-lbfgs",
   "switch_time_s": 2.0,
   "polish_inner_iterations_total": 0,
-  "wallclock_s": 9.37,
-  "wallclock_learned_s": 7.76,
-  "wallclock_polish_s": 1.61,
-  "mean_free_vertex_weight_N": 0.00046470528697682315,
-  "res_tol_N_rms": 0.00011617632174420579,
-  "fp32_floor_N_rms": 9.294105739536464e-05,
-  "final_residual_rms_N": 9.680814237787124e-05,
+  "wallclock_s": 127.0,
+  "wallclock_learned_s": 122.92,
+  "wallclock_polish_s": 4.08,
+  "mean_free_vertex_weight_N": 0.0004647053583539673,
+  "res_tol_N_rms": 0.00011617633958849183,
+  "fp32_floor_N_rms": 9.294107167079346e-05,
+  "final_residual_rms_N": 9.080518961230702e-05,
   "final_max_velocity_m_s": 0.0,
-  "final_gap_max_mm": 0.182,
-  "final_gap_mean_mm": 0.002448,
-  "gap_growth_mm_per_s": 1.2298607385729455e-17,
-  "gap_hold_peak_mm": 0.182,
+  "final_gap_max_mm": 0.1818,
+  "final_gap_mean_mm": 0.002443,
+  "gap_growth_mm_per_s": -2.3088796074186037e-18,
+  "gap_hold_peak_mm": 0.1818,
   "elastic_drift_window_J": 0.0,
   "elastic_peak_rise_window_J": 0.0,
-  "residual_hold_peak_N_rms": 9.680815251412458e-05,
+  "residual_hold_peak_N_rms": 9.080518961230702e-05,
   "hold_window_s": 3.1,
   "max_displacement_last_step_m": 0.0,
   "bad_edge_fraction_final": 0.0,
+  "hold_static": true,
+  "polish_inner_iterations_in_window": 0,
+  "stability_probe": {
+    "amplitude_m": 0.0005,
+    "seed": 20261213,
+    "steps": 5,
+    "inner_iterations": 128,
+    "recovered": true,
+    "before": {
+      "residual_rms": 9.080518961230702e-05,
+      "elastic_energy": 0.16418608065578155,
+      "gap_max_mm": 0.18180614279117435
+    },
+    "kicked": {
+      "gap_max_mm": 3.1686818692833185,
+      "residual_rms": 1.53333460947752
+    },
+    "after": {
+      "residual_rms": 0.00010356248546665415,
+      "elastic_energy": 0.1641125995083712,
+      "gap_max_mm": 0.18201205239165574
+    },
+    "elastic_change_J": -7.348114741034806e-05,
+    "distance_rms_m": 5.29181634192355e-05,
+    "distance_max_m": 0.0001534081093268469,
+    "wallclock_s": 0.35
+  },
   "drape": {
-    "center_sag_m": 0.21916,
-    "edge_sag_ratio": 1.0014
+    "center_sag_m": 0.21891,
+    "edge_sag_ratio": 1.001
   }
 }

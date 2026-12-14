@@ -1,0 +1,128 @@
+# PlyGate built-in lamina library.
+#
+# PUBLISHED TYPICAL OR MEAN VALUES, each traced to a public document.  They are
+# for screening studies and for reproducing published benchmarks.
+#
+# THEY ARE NOT DESIGN ALLOWABLES.  A certification program screens with its own
+# controlled material data: statistical basis (A/B-basis), environment (hot/wet,
+# cold), and the knockdowns its stress group has approved.  Point PlyGate at
+# that data with `material_file:` or an inline `material:` mapping.
+#
+# Units: moduli in GPa, strengths in MPa (positive magnitudes), thickness in mm.
+# Where a source reports psi units, the conversion 1 ksi = 6.894757 MPa was
+# applied and the source figures are quoted in `source`.
+# `basis` states what kind of number each set is.  Sets from different sources
+# for the same material differ (cure cycle, ply thickness, test method) and
+# must not be mixed.
+materials:
+
+  IM7/8552:
+    aliases: [IM7-8552, IM7/8552-NCAMP]
+    description: "Hexcel IM7/8552 unidirectional tape, NCAMP qualification data, room temperature dry"
+    e1_gpa: 158.5        # E1t 22.99 Msi (normalized)
+    e2_gpa: 8.96         # E2t 1.30 Msi
+    g12_gpa: 4.69        # G12s 0.68 Msi
+    nu12: 0.316
+    ply_thickness_mm: 0.1829   # normalizing ply thickness 0.0072 in
+    xt_mpa: 2501         # F1tu from longitudinal tension, 362.69 ksi (normalized mean)
+    xc_mpa: 1716         # F1cu 248.94 ksi (normalized mean; derived from cross-ply UNC0 tests)
+    yt_mpa: 64.1         # F2tu 9.29 ksi
+    yc_mpa: 285.7        # F2cu 41.44 ksi
+    s12_mpa: 91.1        # F12s at 5% strain, 13.22 ksi (the 0.2%-offset value is 7.76 ksi = 53.5 MPa)
+    basis: "RTD (70 F) MEAN values, normalized to 0.0072 in ply thickness. Not B-basis: the same report gives B-basis values for most properties."
+    source: "NCAMP NCP-RP-2009-028 Rev B (2019), Hexcel 8552 IM7 Unidirectional Prepreg statistical analysis report, Table 3-1 and Section 4 (approved for public release). https://www.wichita.edu/industry_and_defense/NIAR/Documents/NCP-RP-2009-028-Rev-B-HEXCEL-8552-IM7-Uni-SAR-4-16-2019.pdf"
+
+  IM7/8552-Camanho:
+    aliases: [IM7-8552-Camanho]
+    description: "Hexcel IM7/8552 tape, ply data measured for NASA/Porto size-effect study (0.131 mm plies)"
+    e1_gpa: 171.42
+    e2_gpa: 9.08
+    g12_gpa: 5.29
+    nu12: 0.32
+    ply_thickness_mm: 0.131
+    xt_mpa: 2326.2
+    xc_mpa: 1200.1
+    yt_mpa: 62.3
+    yc_mpa: 199.8
+    s12_mpa: 92.3
+    basis: "Mean of five specimens per ASTM test; unidirectional (not in-situ) transverse and shear strengths."
+    source: "Camanho, Maimi, Davila, 'Prediction of size effects in notched laminates using continuum damage mechanics', NASA NTRS 20070035071, Tables 1-2. https://ntrs.nasa.gov/api/citations/20070035071/downloads/20070035071.pdf"
+
+  AS4/3501-6:
+    aliases: [AS4-3501-6]
+    description: "Hercules AS4/3501-6 carbon/epoxy tape, room temperature"
+    e1_gpa: 153.7
+    e2_gpa: 11.0
+    g12_gpa: 6.9
+    nu12: 0.32
+    ply_thickness_mm: 0.13
+    xt_mpa: 2171.0
+    xc_mpa: 2013.0
+    yt_mpa: 67.0
+    yc_mpa: 206.8
+    s12_mpa: 110.3
+    basis: "Mean room-temperature test values; the report takes S, Xc and Yc from Sun & Zhou and G12 from Daniel."
+    source: "Sun, Quinn, Tao, 'Comparative Evaluation of Failure Analysis Methods for Composite Laminates', DOT/FAA/AR-95/109 (1996), Table 9. https://archive.org/details/DTIC_ADA310352"
+
+  T700/2510:
+    aliases: [T700-2510, T700GC/2510]
+    description: "Toray T700GC-12K-31E/#2510 unidirectional tape (150 g/m2), vacuum-bag cure, room temperature dry"
+    e1_gpa: 125.5        # E1t 18.209 Msi (normalized)
+    e2_gpa: 8.40         # E2t 1.219 Msi
+    g12_gpa: 4.23        # G12s 0.613 Msi
+    nu12: 0.309
+    ply_thickness_mm: 0.1524   # normalizing cured ply thickness 0.0060 in
+    xt_mpa: 2172         # F1tu 315.086 ksi (normalized mean)
+    xc_mpa: 1450         # F1cu 210.272 ksi (normalized mean)
+    yt_mpa: 48.9         # F2tu 7.086 ksi
+    yc_mpa: 198.7        # F2cu 28.814 ksi
+    s12_mpa: 154.7       # F12su 22.443 ksi
+    basis: "RTD (75 F) MEAN values, normalized to 0.0060 in ply thickness. Not B-basis: the same report gives B-basis values."
+    source: "AGATE-WP3.3-033051-132 (2002), 'B-Basis Design Allowables for Epoxy-Based Prepreg Toray T700GC-12K-31E/#2510 Unidirectional Tape'. https://www.abbottaerospace.com/?p=15759"
+
+  T300/5208:
+    aliases: [T300-5208]
+    description: "T300/5208 carbon/epoxy, the textbook 'typical' set (fiber volume 0.70)"
+    e1_gpa: 181.0
+    e2_gpa: 10.3
+    g12_gpa: 7.17
+    nu12: 0.28
+    xt_mpa: 1500
+    xc_mpa: 1500
+    yt_mpa: 40
+    yc_mpa: 246
+    s12_mpa: 68
+    density_kg_m3: 1600
+    basis: "Typical values as tabulated; environment not stated. No ply thickness in the source: set `ply_thickness_mm`. A NASA lot measurement (CR-3592) found E1 = 129.4 GPa for this system, so treat this set as a textbook reference, not as a description of any particular lot."
+    source: "Tsai & Hahn, Composite Materials Workbook, AFML-TR-78-33 (1978), Tables 12 and 28. https://archive.org/details/DTIC_ADA058534"
+
+  E-glass/MY750:
+    aliases: [Eglass/MY750, E-glass-MY750]
+    description: "E-glass/MY750 epoxy (Silenka), World-Wide Failure Exercise lamina, fiber volume 0.60"
+    e1_gpa: 45.6
+    e2_gpa: 16.2
+    g12_gpa: 5.83
+    nu12: 0.278
+    xt_mpa: 1280
+    xc_mpa: 800
+    yt_mpa: 40
+    yc_mpa: 145
+    s12_mpa: 73
+    basis: "Mean strengths as re-tabulated by NASA from the World-Wide Failure Exercise; the primary WWFE papers were not consulted. No ply thickness in the source: set `ply_thickness_mm`."
+    source: "Pinho, Davila, Camanho, Iannucci, Robinson, NASA/TM-2005-213530, Table 4. https://ntrs.nasa.gov/api/citations/20050110223/downloads/20050110223.pdf"
+
+  Scotchply-1002:
+    aliases: [Scotchply 1002, glass/epoxy]
+    description: "Scotchply 1002 E-glass/epoxy, textbook 'typical' set (fiber volume 0.45)"
+    e1_gpa: 38.6
+    e2_gpa: 8.27
+    g12_gpa: 4.14
+    nu12: 0.26
+    xt_mpa: 1062
+    xc_mpa: 610
+    yt_mpa: 31.4
+    yc_mpa: 118
+    s12_mpa: 72
+    density_kg_m3: 1800
+    basis: "Typical values as tabulated; environment not stated. No ply thickness in the source: set `ply_thickness_mm`."
+    source: "Tsai & Hahn, Composite Materials Workbook, AFML-TR-78-33 (1978), Tables 12 and 28. https://archive.org/details/DTIC_ADA058534"

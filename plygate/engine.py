@@ -8,7 +8,14 @@ elastic exactly constant, 0.25x learned-only wall-clock on the k=1000 stock-
 bending laminate).
 
 Everything runs host-path (cuda_graph off), matching the code path all the
-certified thresholds were measured on.
+measured thresholds were taken on.
+
+After the hold, a stability probe (new in 0.2) kicks the settled state and
+lets the polish bring it back.  Experiment 005 found the 2 s learned state is
+often already within tolerance once momentum is dropped, so the polish does
+nothing and the hold is a frozen state: constant energy and zero gap growth
+then follow by construction.  The probe is the check that still carries
+information in that case.
 """
 import json
 import time
@@ -18,15 +25,27 @@ import numpy as np
 import torch
 
 from . import DEFAULT_CHECKPOINT
+from ._compat import ensure_triton
+from .common import sha256_file
 from .config import LaminateSpec
-from .scenes import build_scene, compose_energy, ply_separation, sag_metrics
-from .steppers import learned_step, qs_lbfgs_step
 
-# fp32 certification floor (experiment 005, frozen-step probe): no fp32 method,
-# learned or classical, can certify a static residual much below ~20% of the
+ensure_triton()  # must precede any `nedo` import (see _compat.py)
+
+from .scenes import build_scene, compose_energy, ply_separation, sag_metrics  # noqa: E402
+from .steppers import learned_step, qs_lbfgs_step  # noqa: E402
+
+# fp32 residual floor (experiment 005, frozen-step probe): no fp32 method,
+# learned or classical, can verify a static residual much below ~20% of the
 # per-vertex gravity load.  res_tol = 25% sits just above the floor.
 FP32_FLOOR_FRAC = 0.20
 RES_TOL_FRAC = 0.25
+
+# Stability probe: random kick of the free vertices, RMS amplitude per
+# coordinate = PROBE_AMPLITUDE_EDGE_FRAC x mesh edge length (0.5 mm on the
+# validated 65x65, 1 m scene), then up to PROBE_MAX_STEPS polish steps.
+PROBE_AMPLITUDE_EDGE_FRAC = 0.032
+PROBE_MAX_STEPS = 60
+PROBE_SEED = 20261213
 
 
 def elastic_energy(terms: dict) -> float:
@@ -47,6 +66,83 @@ def _resolve_device(log=print) -> "torch.device":
         "take many minutes on CPU. All validation evidence was gathered on "
         "GPU (Linux + RTX 5090).")
     return torch.device("cpu")
+
+
+def environment(device) -> dict:
+    """Software and hardware the solve ran on (recorded in the report)."""
+    import warp as wp
+    info = {"device": str(device), "torch": torch.__version__,
+            "warp": wp.config.version, "triton": ensure_triton()}
+    if device.type == "cuda":
+        info["gpu"] = torch.cuda.get_device_name(device)
+        info["cuda"] = torch.version.cuda
+    return info
+
+
+def stability_probe(solver, state, control, spec, res_tol, V, log=print):
+    """Kick the settled state and let the quasi-static polish bring it back.
+
+    Returns a dict of before/after measurements.  The state is restored to its
+    pre-probe positions afterwards, so the probe never changes what is
+    reported or rendered."""
+    pinned = solver.model.pinned
+    x0 = state.positions.clone()
+    terms0, extra0 = qs_lbfgs_step(solver, state, control, spec.lbfgs_iter_cap,
+                                   res_tol, compute_energy=True, ls_state={},
+                                   history=spec.lbfgs_history)
+    x_base = state.positions.clone()
+    base = {"residual_rms": extra0["residual_rms"],
+            "elastic_energy": elastic_energy(terms0)}
+    if V is not None:
+        base["gap_max_mm"] = ply_separation(x_base, V)[0] * 1000
+
+    edge = spec.side_m / (spec.mesh_n - 1)
+    amplitude = PROBE_AMPLITUDE_EDGE_FRAC * edge
+    gen = torch.Generator().manual_seed(PROBE_SEED)
+    kick = (torch.randn(x_base.shape, generator=gen) * amplitude).to(x_base)
+    kick[pinned] = 0.0
+    state.positions = x_base + kick
+    kicked = {}
+    if V is not None:
+        kicked["gap_max_mm"] = ply_separation(state.positions, V)[0] * 1000
+
+    steps = inner = 0
+    terms, extra, ls_state = {}, {"residual_rms": None}, {}
+    for steps in range(1, PROBE_MAX_STEPS + 1):
+        terms, extra = qs_lbfgs_step(solver, state, control, spec.lbfgs_iter_cap,
+                                     res_tol, compute_energy=True, ls_state=ls_state,
+                                     history=spec.lbfgs_history)
+        inner += extra["inner_iters"]
+        if steps == 1:
+            kicked["residual_rms"] = extra.get("residual_rms_start")
+        if extra["residual_rms"] <= res_tol and extra["inner_iters"] == 0:
+            break
+    after = {"residual_rms": extra["residual_rms"],
+             "elastic_energy": elastic_energy(terms)}
+    if V is not None:
+        after["gap_max_mm"] = ply_separation(state.positions, V)[0] * 1000
+    free = ~pinned
+    dist = (state.positions - x_base)[free].norm(dim=-1)
+    result = {
+        "amplitude_m": amplitude,
+        "seed": PROBE_SEED,
+        "steps": steps,
+        "inner_iterations": inner,
+        "recovered": bool(after["residual_rms"] <= res_tol),
+        "before": base,
+        "kicked": kicked,
+        "after": after,
+        "elastic_change_J": after["elastic_energy"] - base["elastic_energy"],
+        "distance_rms_m": float(dist.pow(2).mean().sqrt()),
+        "distance_max_m": float(dist.max()),
+    }
+    log(f"  [probe] kick {amplitude * 1000:.2f} mm -> {steps} steps, "
+        f"{inner} iterations, res={after['residual_rms']:.3g}"
+        + (f", gap {kicked.get('gap_max_mm', 0):.2f} -> {after['gap_max_mm']:.3f} mm"
+           if V is not None else ""))
+    state.positions = x0
+    state.velocity.zero_()
+    return result
 
 
 def run_check(spec: LaminateSpec, out_dir: Path, weights_path=None, log=print):
@@ -84,6 +180,7 @@ def run_check(spec: LaminateSpec, out_dir: Path, weights_path=None, log=print):
 
     out_dir.mkdir(parents=True, exist_ok=True)
     metrics_path = out_dir / "metrics.jsonl"
+    metrics_path.write_text("")  # a re-run must not append to an old timeline
     state = State(model.rest.clone(), torch.zeros_like(model.rest))
     rest_np = model.rest.cpu().numpy().copy()
 
@@ -104,6 +201,7 @@ def run_check(spec: LaminateSpec, out_dir: Path, weights_path=None, log=print):
             "max_velocity": float(state.velocity.norm(dim=-1).max()),
             "residual_rms": extra.get("residual_rms"),
             "inner_iters": extra.get("inner_iters"),
+            "polish_inner_cumulative": inner_polish_total,
             "energy": terms,
             "elastic_energy": round(elastic_energy(terms), 6) if terms else None,
         }
@@ -150,6 +248,7 @@ def run_check(spec: LaminateSpec, out_dir: Path, weights_path=None, log=print):
                 max_disp_last = float((state.positions - x_prev).norm(dim=-1).max())
                 if m:
                     measure("qs-polish", terms, extra, s)
+            wall_polish = time.monotonic() - t0
     except Exception as err:  # honest failure is a result
         failure = f"{type(err).__name__}: {err}"
         import os as _os, traceback as _tb
@@ -158,11 +257,22 @@ def run_check(spec: LaminateSpec, out_dir: Path, weights_path=None, log=print):
 
     elapsed = time.monotonic() - started
     final_np = state.positions.detach().cpu().numpy().copy()
+
+    # ---- stability probe (after the snapshot; never alters the reported state)
+    probe = None
+    if (failure is None and spec.polish == "qs-lbfgs" and spec.stability_probe
+            and switch_step < steps_total):
+        t0 = time.monotonic()
+        try:
+            probe = stability_probe(solver, state, control, spec, res_tol, V, log)
+            probe["wallclock_s"] = round(time.monotonic() - t0, 2)
+        except Exception as err:
+            probe = {"error": f"{type(err).__name__}: {err}"}
     np.save(out_dir / "positions_before.npy", rest_np)
     np.save(out_dir / "positions_after.npy", final_np)
     np.save(out_dir / "faces.npy", model.faces.cpu().numpy())
 
-    # ---- distill the trajectory into certificate inputs ----------------------
+    # ---- distill the trajectory into screening-report inputs ----------------------
     meas = [r for r in rows if r.get("residual_rms") is not None]
     final = meas[-1] if meas else {}
     hold = [r for r in rows if r["phase"] == ("qs-polish" if spec.polish == "qs-lbfgs"
@@ -184,12 +294,24 @@ def run_check(spec: LaminateSpec, out_dir: Path, weights_path=None, log=print):
         gap_rate = float(np.polyfit(t, gm, 1)[0])  # mm/s
         gap_peak = float(gm.max())
 
+    # A hold in which the polish never moved anything is a frozen state: constant
+    # energy and zero gap growth follow by construction, not as evidence.
+    window_inner = None
+    hold_static = False
+    if spec.polish == "qs-lbfgs" and len(window) >= 2:
+        window_inner = (window[-1]["polish_inner_cumulative"]
+                        - window[0]["polish_inner_cumulative"])
+        moved = max((r.get("max_displacement_step_m") or 0.0) for r in window)
+        hold_static = window_inner == 0 and moved == 0.0
+
     summary = {
         "name": spec.name,
         "status": "failed" if failure else "complete",
         "failure": failure,
         "device": str(device),
-        "checkpoint": str(weights_path),
+        "environment": environment(device),
+        "checkpoint": weights_path.name,
+        "checkpoint_sha256": sha256_file(weights_path),
         "n_vertices": len(model.rest),
         "n_free": int(free.sum()),
         "n_bonds": None if V is None else int(V),
@@ -201,7 +323,7 @@ def run_check(spec: LaminateSpec, out_dir: Path, weights_path=None, log=print):
         "polish_inner_iterations_total": inner_polish_total,
         "wallclock_s": round(elapsed, 2),
         "wallclock_learned_s": round(wall_learned, 2),
-        "wallclock_polish_s": round(wall_polish + (elapsed - wall_learned), 2),
+        "wallclock_polish_s": round(wall_polish, 2),
         "mean_free_vertex_weight_N": mean_weight,
         "res_tol_N_rms": res_tol,
         "fp32_floor_N_rms": fp32_floor,
@@ -219,6 +341,9 @@ def run_check(spec: LaminateSpec, out_dir: Path, weights_path=None, log=print):
                           else round(window[-1]["time"] - window[0]["time"], 3)),
         "max_displacement_last_step_m": max_disp_last,
         "bad_edge_fraction_final": final.get("bad_edge_fraction"),
+        "hold_static": hold_static,
+        "polish_inner_iterations_in_window": window_inner,
+        "stability_probe": probe,
     }
     if not failure:
         summary["drape"] = sag_metrics(state.positions, spec.mesh_n,

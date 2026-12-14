@@ -1,79 +1,256 @@
-"""PlyGate CLI.
+"""PlyGate command line.
 
-    plygate check <config.yaml> --out results/
+    plygate screen <config.yaml>      design screen (rules, strength, buckling)
+    plygate drape  <config.yaml>      drape preview (learned solver + polish)
+    plygate check  <config.yaml>      either one, chosen from the config
+    plygate batch  <dir or files...>  screen many configs, write a summary
+    plygate validate                  reproduce the published benchmarks
+    plygate materials [name]          list the built-in material library
 
-Exit codes: 0 PASS · 1 FAIL · 2 MARGINAL · 3 OUT_OF_ENVELOPE · 4 ERROR
+Exit codes
+    0 PASS · 1 FAIL · 2 MARGINAL · 3 OUT_OF_ENVELOPE     (about the laminate)
+    4 ERROR · 5 INVALID_CONFIG                           (about the run)
 """
 import argparse
-import json
 import os
 import sys
+import traceback
 from pathlib import Path
 
 os.environ.setdefault("PYVISTA_OFF_SCREEN", "true")
 
-from . import __version__, DEFAULT_CHECKPOINT
-from .config import load_spec
-from .envelope import evaluate_envelope
-from . import certificate as certmod
+from . import DEFAULT_CHECKPOINT, __version__
+from .common import (ConfigError, ERROR, EXIT_CODES, INVALID_CONFIG, REPORT_FILENAME,
+                     eprint, load_yaml, worst, write_report)
 
-BANNER = f"PlyGate {__version__} — preview-grade laminate pre-screen (never FAA certification evidence)"
+BANNER = (f"PlyGate {__version__} — laminate pre-screen "
+          f"(never FAA certification evidence)")
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(prog="plygate", description=BANNER)
-    sub = parser.add_subparsers(dest="command", required=True)
-    chk = sub.add_parser("check", help="screen a laminate config and emit a screening report (certificate.json)")
-    chk.add_argument("config", type=Path, help="laminate config YAML")
-    chk.add_argument("--out", type=Path, default=Path("results"),
-                     help="output directory (default: results/)")
-    chk.add_argument("--weights", type=Path, default=None,
-                     help=f"NeDO checkpoint (default: vendored {DEFAULT_CHECKPOINT.name})")
-    chk.add_argument("--no-render", action="store_true",
-                     help="skip before/after frame rendering")
-    args = parser.parse_args(argv)
+def detect_kind(path) -> str:
+    """'screen' or 'drape', from an explicit `kind:` or the keys present."""
+    raw = load_yaml(path)
+    kind = raw.get("kind")
+    if kind in ("screen", "drape"):
+        return kind
+    if kind is not None:
+        raise ConfigError(f"{Path(path).name}: kind must be 'screen' or 'drape', "
+                          f"got {kind!r}")
+    if "layup" in raw or "plies" in raw or "material" in raw:
+        return "screen"
+    if "laminate" in raw or "drape" in raw:
+        return "drape"
+    raise ConfigError(f"{Path(path).name}: cannot tell what kind of config this is. "
+                      f"A design screen has `material` and `layup`; a drape preview "
+                      f"has `laminate` and `drape`.")
 
-    print(BANNER)
-    spec = load_spec(args.config)
-    out_dir = args.out / spec.name
+
+def _print_verdict(report, path):
+    print(f"\n==== VERDICT: {report['verdict']} ====")
+    for r in report.get("reasons", []):
+        print(f"  - {r}")
+    print(f"screening report: {path}")
+
+
+def _write_html(report, out_dir, quiet=False):
+    try:
+        from .html_report import write_html
+        p = write_html(report, out_dir)
+        if not quiet:
+            print(f"readable report:  {p}")
+    except Exception as err:  # the HTML page must never change the verdict
+        eprint(f"HTML report failed (verdict unaffected): {err}")
+
+
+def run_screen(config, out, html=True, quiet=False):
+    from .laminate import screen
+    spec = screen.load_spec(config)
+    out_dir = Path(out) / spec.name
+    if not quiet:
+        lam = [p.angle_deg for p in spec.plies]
+        print(f"design screen: {spec.name}  ({len(lam)} plies, "
+              f"{', '.join(spec.materials)}, {len(spec.loads)} load case(s))")
+    report = screen.evaluate(spec, config_path=config)
+    path = write_report(report, out_dir)
+    if html:
+        _write_html(report, out_dir, quiet)
+    if not quiet:
+        for f in report["envelope"]["findings"]:
+            print(f"  envelope[{f['severity']}] {f['check']}: {f['message']}")
+        _print_verdict(report, path)
+    return report
+
+
+def run_drape(config, out, weights=None, render=True, html=True, quiet=False):
+    from .config import load_spec
+    from .envelope import evaluate_envelope
+    from . import drape_report
+    log = (lambda *a: None) if quiet else print
+    spec = load_spec(config)
+    out_dir = Path(out) / spec.name
     out_dir.mkdir(parents=True, exist_ok=True)
-    print(f"config: {spec.name}  (plies={spec.plies}, angles={spec.angles_deg}, "
-          f"E1/E2={spec.anisotropy_ratio:.0f}:1, bond k={spec.bond_stiffness:g}, "
-          f"bending={spec.bending_stiffness:g}, polish={spec.polish})")
+    log(f"drape preview: {spec.name}  (plies={spec.plies}, angles={spec.angles_deg}, "
+        f"E1/E2={spec.anisotropy_ratio:.0f}:1, bond k={spec.bond_stiffness:g}, "
+        f"bending={spec.bending_stiffness:g}, polish={spec.polish})")
 
     # ---- envelope guard: refuse confidently-wrong answers up front -----------
     env = evaluate_envelope(spec)
     for f in env.findings:
-        print(f"  envelope[{f['severity']}] {f['check']}: {f['message']}")
+        log(f"  envelope[{f['severity']}] {f['check']}: {f['message']}")
     summary = None
     if env.status == "reject":
-        print("verdict: OUT_OF_ENVELOPE — no solve attempted (the solver's answer "
-              "could not be trusted here)")
+        log("verdict: OUT_OF_ENVELOPE — no solve attempted (the solver's answer "
+            "could not be trusted here)")
     else:
         for k, v in env.adjustments.items():
             setattr(spec, k, v)
         from .engine import run_check  # deferred: imports torch/warp
-        print(f"solving: learned transient ({spec.iterations} it/step)"
-              + ("" if spec.polish == "none"
-                 else f" -> quasi-static L-BFGS polish @ t={spec.switch_time_s:g}s"))
-        summary = run_check(spec, out_dir, weights_path=args.weights)
+        log(f"solving: learned transient ({spec.iterations} it/step)"
+            + ("" if spec.polish == "none"
+               else f" -> quasi-static L-BFGS polish @ t={spec.switch_time_s:g}s"))
+        summary = run_check(spec, out_dir, weights_path=weights, log=log)
 
-    cert = certmod.evaluate(spec, env, summary)
-    path = certmod.write(cert, out_dir)
+    report = drape_report.evaluate(spec, env, summary, config_path=config)
+    path = write_report(report, out_dir)
 
-    if summary is not None and not args.no_render and summary.get("status") == "complete":
+    if summary is not None and render and summary.get("status") == "complete":
         try:
             from .render import render_frames
             frames = render_frames(out_dir, spec.pin_height_m, spec.plies)
-            print("frames: " + ", ".join(str(p) for p in frames))
+            log("frames: " + ", ".join(str(p) for p in frames))
         except Exception as err:  # rendering must never change the verdict
-            print(f"frame rendering failed (verdict unaffected): {err}")
+            eprint(f"frame rendering failed (verdict unaffected): {err}")
+    if html:
+        _write_html(report, out_dir, quiet)
+    if not quiet:
+        _print_verdict(report, path)
+    return report
 
-    print(f"\n==== VERDICT: {cert['verdict']} ====")
-    for r in cert.get("reasons", []):
-        print(f"  - {r}")
-    print(f"screening report: {path}")
-    return cert["exit_code"]
+
+def run_any(config, out, **kw):
+    kind = detect_kind(config)
+    if kind == "screen":
+        return run_screen(config, out, html=kw.get("html", True), quiet=kw.get("quiet", False))
+    return run_drape(config, out, weights=kw.get("weights"), render=kw.get("render", True),
+                     html=kw.get("html", True), quiet=kw.get("quiet", False))
+
+
+def _failure_report(config, verdict, message):
+    """Minimal report for a run that produced no verdict about the laminate."""
+    from .common import base_report
+    report = base_report("unknown", Path(config).stem, {}, None)
+    report.update(verdict=verdict, reasons=[message], exit_code=EXIT_CODES[verdict],
+                  checks={}, envelope={"status": "not_evaluated", "findings": []})
+    return report
+
+
+def cmd_batch(args):
+    from .batch import run_batch
+    return run_batch(args.paths, args.out, html=not args.no_html,
+                     render=not args.no_render, weights=args.weights)
+
+
+def cmd_validate(args):
+    from .validation.runner import run_validation
+    return run_validation(args.out, quiet=False, verbose=not args.summary)
+
+
+def cmd_materials(args):
+    from .laminate.materials import resolve, unique_materials
+    if args.name:
+        mat = resolve(args.name, args.file)
+        for k, v in mat.to_report().items():
+            print(f"{k:18s} {v}")
+        return 0
+    print("Built-in material library (published typical values — NOT design "
+          "allowables):\n")
+    for m in unique_materials(args.file):
+        t = f"{m.ply_thickness * 1e3:.3f} mm" if m.ply_thickness else "not set "
+        print(f"  {m.name:18s} E1 {m.e1 / 1e9:6.1f} GPa  E2 {m.e2 / 1e9:5.2f} GPa  "
+              f"ply {t}  {m.description}")
+    print("\nplygate materials <name>   shows one in full, with its source.")
+    return 0
+
+
+def build_parser():
+    parser = argparse.ArgumentParser(prog="plygate", description=BANNER,
+                                     epilog="Exit codes" + __doc__.split("Exit codes")[1],
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--version", action="version", version=f"plygate {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    def common(p, drape=False):
+        p.add_argument("config", type=Path, help="config YAML")
+        p.add_argument("--out", type=Path, default=Path("results"),
+                       help="output directory (default: results/)")
+        p.add_argument("--no-html", action="store_true",
+                       help="skip the readable report.html")
+        if drape:
+            p.add_argument("--weights", type=Path, default=None,
+                           help=f"NeDO checkpoint (default: vendored {DEFAULT_CHECKPOINT.name})")
+            p.add_argument("--no-render", action="store_true",
+                           help="skip before/after frame rendering")
+
+    common(sub.add_parser("screen", help="design screen: layup rules, first-ply "
+                                         "failure margins, panel buckling"))
+    common(sub.add_parser("drape", help="drape preview: learned solver + "
+                                        "quasi-static polish"), drape=True)
+    common(sub.add_parser("check", help="run whichever screen the config describes"),
+           drape=True)
+
+    b = sub.add_parser("batch", help="screen every config in a folder and write a summary")
+    b.add_argument("paths", nargs="+", type=Path, help="config files or folders")
+    b.add_argument("--out", type=Path, default=Path("results"))
+    b.add_argument("--no-html", action="store_true")
+    b.add_argument("--no-render", action="store_true")
+    b.add_argument("--weights", type=Path, default=None)
+
+    v = sub.add_parser("validate", help="reproduce the published benchmark results")
+    v.add_argument("--out", type=Path, default=None,
+                   help="write validation_results.json here")
+    v.add_argument("--summary", action="store_true",
+                   help="one line per benchmark instead of every value")
+
+    m = sub.add_parser("materials", help="list the built-in material library")
+    m.add_argument("name", nargs="?", help="show one material in full")
+    m.add_argument("--file", type=Path, default=None, help="use another library file")
+    return parser
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    if args.command in ("screen", "drape", "check"):
+        print(BANNER)
+    try:
+        if args.command == "screen":
+            return run_screen(args.config, args.out, html=not args.no_html)["exit_code"]
+        if args.command == "drape":
+            return run_drape(args.config, args.out, weights=args.weights,
+                             render=not args.no_render, html=not args.no_html)["exit_code"]
+        if args.command == "check":
+            return run_any(args.config, args.out, weights=args.weights,
+                           render=not args.no_render, html=not args.no_html)["exit_code"]
+        if args.command == "batch":
+            return cmd_batch(args)
+        if args.command == "validate":
+            return cmd_validate(args)
+        if args.command == "materials":
+            return cmd_materials(args)
+    except ConfigError as err:
+        eprint(f"\n==== {INVALID_CONFIG} ====\n  {err}")
+        eprint("No screen was run. Fix the config and try again.")
+        return EXIT_CODES[INVALID_CONFIG]
+    except KeyboardInterrupt:
+        eprint("interrupted")
+        return EXIT_CODES[ERROR]
+    except Exception as err:  # a crash must never look like a design FAIL (1)
+        eprint(f"\n==== {ERROR} ====\n  {type(err).__name__}: {err}")
+        if os.environ.get("PLYGATE_DEBUG"):
+            traceback.print_exc()
+        else:
+            eprint("  (set PLYGATE_DEBUG=1 for the full traceback)")
+        return EXIT_CODES[ERROR]
+    return EXIT_CODES[ERROR]
 
 
 if __name__ == "__main__":

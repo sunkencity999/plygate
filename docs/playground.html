@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlyGate playground: a live laminate screen in your browser</title>
+<meta name="description" content="Change a layup, a panel and a load and watch the verdict, the margins and the 3D buckling shape respond. The same calculations as the PlyGate tool.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="topnav"><div class="wrap">
+  <a class="brand" href="index.html">PlyGate</a>
+  <nav aria-label="Site"><a href="index.html">Overview</a><a href="playground.html" aria-current="page">Try it</a><a href="tutorial.html">Tutorial</a><a href="evidence.html">Evidence</a><a href="reference.html">Reference</a></nav>
+  <span class="ver">v0.2.0</span>
+</div></div>
+<header class="pagehead"><div class="wrap">
+  <h1>Try it in your browser</h1>
+  <p>Change the layup, the panel and the load, and watch the verdict, the margins and the buckling shape respond. Nothing is installed and nothing leaves this page.</p>
+</div></header>
+
+<main><div class="wrap">
+
+<div id="playground" class="pg">
+  <form class="pg-controls" onsubmit="return false" aria-label="Laminate, panel and load">
+    <fieldset>
+      <legend>Start from an example</legend>
+      <div class="presets">
+        <button type="button" data-preset="pass">Skin panel that passes</button>
+        <button type="button" data-preset="buckle">Same panel, more compression</button>
+        <button type="button" data-preset="shear">Square panel in shear</button>
+        <button type="button" data-preset="rules">Layup that breaks the rules</button>
+        <button type="button" data-preset="crack">Cross-ply in tension</button>
+        <button type="button" data-preset="thick">Thick fitting</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Laminate</legend>
+      <label for="pg-material">Material</label>
+      <select id="pg-material"></select>
+      <p class="hint" id="pg-material-note"></p>
+      <label for="pg-layup">Layup, bottom ply first</label>
+      <input id="pg-layup" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="pg-layup-error pg-layup-hint">
+      <p class="layup-error" id="pg-layup-error" role="alert"></p>
+      <p class="hint" id="pg-layup-hint"><code>s</code> mirrors, <code>0_2</code> is two plies, <code>±45</code> is a pair, <code>[0/90]2s</code> repeats then mirrors. <a href="tutorial.html#notation">More</a>.</p>
+      <label for="pg-t">Ply thickness, mm</label>
+      <input id="pg-t" type="number" min="0.02" max="2" step="0.001">
+    </fieldset>
+
+    <fieldset>
+      <legend>Panel</legend>
+      <div class="pair">
+        <div><label for="pg-a">Length a along x, mm</label><input id="pg-a" type="number" min="20" max="5000" step="10"></div>
+        <div><label for="pg-b">Width b along y, mm</label><input id="pg-b" type="number" min="20" max="5000" step="10"></div>
+      </div>
+      <label for="pg-edges">Edges</label>
+      <select id="pg-edges">
+        <option value="simply_supported">All four simply supported (conservative)</option>
+        <option value="clamped_x_ends">Ends x = 0, a clamped</option>
+        <option value="clamped_y_ends">Sides y = 0, b clamped</option>
+        <option value="clamped">All four clamped</option>
+      </select>
+    </fieldset>
+
+    <fieldset>
+      <legend>Limit load, N/mm (tension positive)</legend>
+      <div class="slider"><label for="pg-nx">Nx</label><input id="pg-nx" type="range" min="-1600" max="1600" step="10"><input id="pg-nx-n" type="number" step="5" aria-label="Nx in N/mm"></div>
+      <div class="slider"><label for="pg-ny">Ny</label><input id="pg-ny" type="range" min="-600" max="600" step="10"><input id="pg-ny-n" type="number" step="5" aria-label="Ny in N/mm"></div>
+      <div class="slider"><label for="pg-nxy">Nxy</label><input id="pg-nxy" type="range" min="-600" max="600" step="10"><input id="pg-nxy-n" type="number" step="5" aria-label="Nxy in N/mm"></div>
+      <div class="pair">
+        <div><label for="pg-fos">Factor of safety</label><input id="pg-fos" type="number" min="1" max="3" step="0.05" value="1.5"></div>
+        <div><label for="pg-knock">Strength knockdown</label><input id="pg-knock" type="number" min="0.3" max="1" step="0.05" value="1"></div>
+      </div>
+    </fieldset>
+  </form>
+
+  <div class="pg-results" aria-live="polite">
+    <div class="pg-verdict">
+      <div class="head"><span class="k">Verdict</span><span id="pg-verdict"></span></div>
+      <ul id="pg-reasons"></ul>
+      <div id="pg-findings-wrap" class="also"><span class="k">Also worth knowing</span><ul id="pg-findings"></ul></div>
+    </div>
+
+    <div class="tiles pg-tiles">
+      <div class="tile" id="pg-t-lam"></div>
+      <div class="tile" id="pg-t-strength"></div>
+      <div class="tile" id="pg-t-fiber"></div>
+      <div class="tile" id="pg-t-buckling"></div>
+    </div>
+
+    <div class="viz-root viz3d">
+      <h3>How the panel buckles</h3>
+      <p class="sub" id="pg-mode-caption"></p>
+      <div class="legend"><span><i class="divneg"></i>deflects one way</span><span><i class="divmid"></i>stays flat</span><span><i class="divpos"></i>deflects the other way</span><span class="lg-note">Arrows show the applied load.</span></div>
+      <div class="stage" id="pg-stage">
+        <canvas id="pg-canvas" tabindex="0" role="img" aria-label="Three-dimensional view of the buckling mode shape. Drag or use the arrow keys to rotate."></canvas>
+        <div class="stage-note" id="pg-canvas-note"></div>
+        <p class="nowebgl-note" id="pg-nowebgl">This browser has no WebGL, so the 3D view is off. Every number on this page is still live.</p>
+      </div>
+      <div class="viewbar">
+        <span class="hint">Drag to rotate. Arrow keys work when the view has focus. Pinch or Ctrl+scroll to zoom.</span>
+        <span class="btnrow">
+          <button type="button" id="pg-zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" id="pg-zoom-out" aria-label="Zoom out">&minus;</button>
+          <button type="button" id="pg-reset">Reset view</button>
+          <button type="button" id="pg-spin" aria-pressed="false">Rotate</button>
+        </span>
+      </div>
+    </div>
+
+    <div class="viz-root fit">
+      <h3>The stack</h3>
+      <p class="sub">Bottom to top: <code id="pg-sequence"></code>. Hover a ply for its position and strength ratio.</p>
+      <div class="legend plylegend"><span><i class="f0"></i>0°</span><span><i class="f45"></i>±45°</span><span><i class="f90"></i>90°</span><span><i class="fo"></i>other angles</span><span class="lg-note">Hatching shows each ply’s fiber direction seen from above.</span></div>
+      <div class="viz-scroll" id="pg-stack"></div>
+      <details class="plytable"><summary>Ply table</summary>
+        <div class="tablewrap"><table><thead><tr><th class="num">Ply</th><th class="num">Angle</th><th class="num">z bottom, mm</th><th class="num">z top, mm</th><th class="num">Tsai-Wu strength ratio</th></tr></thead><tbody id="pg-plies"></tbody></table></div>
+      </details>
+      <div class="viz-tip" role="status"></div>
+    </div>
+
+    <h3>Layup design rules</h3>
+    <div class="tablewrap"><table><thead><tr><th>Rule</th><th>Result</th><th>What it found</th></tr></thead><tbody id="pg-rules"></tbody></table></div>
+
+    <h3>The same screen from the command line</h3>
+    <p>This page is a teaching copy. The record comes from the tool: it adds four more failure criteria, design strain cutoffs, several load cases, provenance and a report you can attach to a ticket.</p>
+    <div class="codewrap"><button type="button" class="copy" id="pg-copy">Copy</button><pre class="code" id="pg-yaml"></pre></div>
+  </div>
+</div>
+
+<section id="about-playground">
+  <h2>What this page is, and is not</h2>
+  <div class="grid2">
+    <div class="panel">
+      <h3>The same calculations</h3>
+      <p>The page runs classical laminate theory, Tsai-Wu first-ply failure, the layup rules and the Rayleigh-Ritz buckling solution in your browser. The test suite runs this JavaScript against the Python tool on 22 cases and requires the same verdict, margins and buckling load. The <a href="evidence.html">evidence page</a> shows what the Python tool itself has been checked against.</p>
+    </div>
+    <div class="panel">
+      <h3>The same limits</h3>
+      <p>One material, one limit load case and default settings. Library values are published mean or typical values, not design allowables. Nothing here is certification evidence, and a PASS only means a candidate is worth validated-FEA time. When a result matters, run the tool and keep its report.</p>
+    </div>
+  </div>
+</section>
+
+</div></main>
+
+<footer><div class="wrap">
+  <p><strong>PlyGate output is never FAA certification evidence.</strong> It is a pre-screen that
+  protects the validated-FEA capacity that produces that evidence.</p>
+  <p>Drape preview built on the <a href="https://zhoujingyu.com/nedo/">NeDO learned optimizer</a>
+  (Zhou, Zhou, Cao, Macklin, Chen; Apache-2.0) and the
+  <a href="https://github.com/sunkencity999/nedo-experiments">nedo-experiments</a> research series.
+  PlyGate v0.2.0 · Apache License 2.0. This site is generated by
+  <code>scripts/build_site.py</code>.</p>
+</div></footer>
+<script src="site.js"></script>
+<script src="assets/materials.js"></script>
+<script src="plymath.js"></script>
+<script src="view3d.js"></script>
+<script src="interactive.js"></script>
+</body>
+</html>

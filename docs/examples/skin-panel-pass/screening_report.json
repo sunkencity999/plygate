@@ -1,0 +1,444 @@
+{
+  "schema_version": "2.0",
+  "report_type": "plygate.screening_report",
+  "kind": "design_screen",
+  "disclaimer": "PlyGate is a preview-grade pre-screen that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. This screening report is NEVER FAA certification evidence.",
+  "config_name": "skin-panel-pass",
+  "provenance": {
+    "run_id": "fe3d7aae10a14f0faeda5d99fda26edd",
+    "created_utc": "2026-12-14T00:25:50Z",
+    "plygate_version": "0.2.0",
+    "git_commit": "b72619308ece-dirty",
+    "python": "3.13.18",
+    "platform": "Darwin arm64",
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "PyYAML": "6.0.4"
+    },
+    "config_file": "skin-panel-pass.yaml",
+    "config_sha256": "b0b34fc199d4929795b910aa4a3dac546f024ceb0fa02d74a0901d320656a66f"
+  },
+  "config": {
+    "name": "skin-panel-pass",
+    "layup": "[45/-45/0/90]2s",
+    "stacking_sequence_deg": [
+      45.0,
+      -45.0,
+      0.0,
+      90.0,
+      45.0,
+      -45.0,
+      0.0,
+      90.0,
+      90.0,
+      0.0,
+      -45.0,
+      45.0,
+      90.0,
+      0.0,
+      -45.0,
+      45.0
+    ],
+    "ply_thickness_mm": [
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829
+    ],
+    "ply_material": [
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552"
+    ],
+    "materials": {
+      "IM7/8552": {
+        "name": "IM7/8552",
+        "e1_gpa": 158.5,
+        "e2_gpa": 8.96,
+        "g12_gpa": 4.69,
+        "nu12": 0.316,
+        "ply_thickness_mm": 0.1829,
+        "xt_mpa": 2501.0,
+        "xc_mpa": 1716.0,
+        "yt_mpa": 64.1,
+        "yc_mpa": 285.7,
+        "s12_mpa": 91.1,
+        "density_kg_m3": 0.0,
+        "description": "Hexcel IM7/8552 unidirectional tape, NCAMP qualification data, room temperature dry",
+        "source": "NCAMP NCP-RP-2009-028 Rev B (2019), Hexcel 8552 IM7 Unidirectional Prepreg statistical analysis report, Table 3-1 and Section 4 (approved for public release). https://www.wichita.edu/industry_and_defense/NIAR/Documents/NCP-RP-2009-028-Rev-B-HEXCEL-8552-IM7-Uni-SAR-4-16-2019.pdf",
+        "basis": "RTD (70 F) MEAN values, normalized to 0.0072 in ply thickness. Not B-basis: the same report gives B-basis values for most properties."
+      }
+    },
+    "panel_mm": {
+      "a": 600.0,
+      "b": 200.0,
+      "edges": "simply_supported"
+    },
+    "loads": [
+      {
+        "name": "LC1 compression + shear",
+        "type": "limit",
+        "nx": -60.0,
+        "ny": 0.0,
+        "nxy": 20.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0
+      },
+      {
+        "name": "LC2 tension",
+        "type": "limit",
+        "nx": 300.0,
+        "ny": 0.0,
+        "nxy": 0.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0
+      }
+    ],
+    "criteria": {
+      "failure": "tsai_wu",
+      "factor_of_safety": 1.5,
+      "buckling_factor_of_safety": 1.5,
+      "strength_knockdown": 1.0,
+      "marginal_margin": 0.1,
+      "matrix_failure": "fail",
+      "design_strain_microstrain": null
+    },
+    "rules": {
+      "symmetric": "marginal",
+      "balanced": "marginal",
+      "ten_percent": "marginal",
+      "max_contiguous": "marginal",
+      "max_percent": "info",
+      "outer_plies_45": "info",
+      "angle_step": "off",
+      "min_percent": 10.0,
+      "max_percent_limit": 60.0,
+      "max_contiguous_plies": 4,
+      "max_angle_step_deg": 45.0
+    },
+    "notes": ""
+  },
+  "laminate": {
+    "ply_count": 16,
+    "thickness_mm": 2.9264,
+    "stacking_sequence": "45/-45/0/90/45/-45/0/90_2/0/-45/45/90/0/-45/45",
+    "percent_by_angle": {
+      "-45": 25.0,
+      "0": 25.0,
+      "45": 25.0,
+      "90": 25.0
+    },
+    "areal_mass_kg_m2": null,
+    "engineering_constants": {
+      "Ex_gpa": 59.6502,
+      "Ey_gpa": 59.6502,
+      "Gxy_gpa": 22.6845,
+      "nuxy": 0.3148,
+      "Ex_flexural_gpa": 50.5387,
+      "Ey_flexural_gpa": 42.2004
+    },
+    "A_N_per_mm": [
+      [
+        193759.442,
+        60991.756,
+        0.0
+      ],
+      [
+        60991.756,
+        193759.442,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        66383.843
+      ]
+    ],
+    "B_N": [
+      [
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "D_N_mm": [
+      [
+        135225.886,
+        57619.424,
+        9201.465
+      ],
+      [
+        57619.424,
+        113142.371,
+        9201.465
+      ],
+      [
+        9201.465,
+        9201.465,
+        61467.494
+      ]
+    ]
+  },
+  "envelope": {
+    "status": "ok",
+    "findings": [
+      {
+        "severity": "info",
+        "check": "compression_strength",
+        "message": "a load case is governed by fiber compression and no strength_knockdown is set. With mean lamina strengths, first-ply failure exceeded the measured compression strength of two of three public IM7/8552 laminates by 7 to 8% (validation benchmark 'strength-vs-tests'): apply the knockdown or design strain cutoff your stress group uses"
+      }
+    ]
+  },
+  "checks": {
+    "design_rules": {
+      "status": "pass",
+      "rules": [
+        {
+          "id": "symmetric",
+          "status": "pass",
+          "message": "symmetric about the midplane",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 1",
+          "data": {
+            "b_coupling_ratio": 8.340785527775652e-17
+          }
+        },
+        {
+          "id": "balanced",
+          "status": "pass",
+          "message": "balanced: every +\u03b8 ply has a -\u03b8 partner",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 2",
+          "data": {
+            "a16_over_a11": 4.325932758968005e-17,
+            "a26_over_a22": 8.171206322495126e-17
+          }
+        },
+        {
+          "id": "ten_percent",
+          "status": "pass",
+          "message": "at least 10% of plies in each of 0, +45, -45 and 90",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(2) and A-18; Bailie et al. Guideline 4",
+          "data": {
+            "percent_by_direction": {
+              "0": 25.0,
+              "45": 25.0,
+              "-45": 25.0,
+              "90": 25.0
+            },
+            "min_percent": 10.0
+          }
+        },
+        {
+          "id": "max_contiguous",
+          "status": "pass",
+          "message": "no more than 4 adjacent plies of one orientation (longest run: 2)",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(3) and A-21; Bailie et al. Guideline 13",
+          "data": {
+            "longest_run": 2,
+            "angle_deg": 90.0,
+            "limit": 4
+          }
+        },
+        {
+          "id": "max_percent",
+          "status": "pass",
+          "message": "no more than 60% of plies in any one direction (largest: 25.0% at -45\u00b0)",
+          "source": "Bailie et al. Guideline 17",
+          "data": {
+            "largest_share_percent": 25.0,
+            "angle_deg": -45.0,
+            "limit": 60.0
+          }
+        },
+        {
+          "id": "outer_plies_45",
+          "status": "pass",
+          "message": "\u00b145 plies on both outer surfaces",
+          "source": "MIL-HDBK-17-3F A-24; Bailie et al. Guideline 7",
+          "data": {
+            "bottom_deg": 45.0,
+            "top_deg": 45.0
+          }
+        }
+      ]
+    },
+    "strength": {
+      "status": "pass",
+      "criterion": "tsai_wu",
+      "strength_knockdown": 1.0,
+      "matrix_failure": "fail",
+      "load_cases": [
+        {
+          "name": "LC1 compression + shear",
+          "type": "limit",
+          "status": "pass",
+          "factor_of_safety": 1.5,
+          "strength_ratio": 27.871,
+          "margin_of_safety": 17.5806,
+          "fiber_strength_ratio": 31.4973,
+          "fiber_margin_of_safety": 19.9982,
+          "critical": {
+            "ply": 3,
+            "angle_deg": 0.0,
+            "location": "bottom",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "fiber",
+            "stress_12_mpa": [
+              -54.481,
+              -0.004,
+              1.413
+            ],
+            "strain_12_microstrain": [
+              -343.7,
+              108.2,
+              301.3
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 27.871,
+            "max_stress": 31.4973,
+            "max_strain": 31.498,
+            "tsai_hill": 28.3014,
+            "hashin": 31.4973
+          },
+          "midplane_strain_microstrain": [
+            -343.72,
+            108.2,
+            301.28
+          ],
+          "curvature_per_m": [
+            -0.0,
+            -0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "LC2 tension",
+          "type": "limit",
+          "status": "pass",
+          "factor_of_safety": 1.5,
+          "strength_ratio": 4.0197,
+          "margin_of_safety": 1.6798,
+          "fiber_strength_ratio": 9.1812,
+          "fiber_margin_of_safety": 5.1208,
+          "critical": {
+            "ply": 4,
+            "angle_deg": 90.0,
+            "location": "bottom",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "matrix",
+            "stress_12_mpa": [
+              -81.339,
+              13.946,
+              -0.0
+            ],
+            "strain_12_microstrain": [
+              -541.0,
+              1718.6,
+              -0.0
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 4.0197,
+            "max_stress": 4.5964,
+            "max_strain": 4.1627,
+            "tsai_hill": 4.4737,
+            "hashin": 4.5964
+          },
+          "midplane_strain_microstrain": [
+            1718.6,
+            -540.98,
+            -0.0
+          ],
+          "curvature_per_m": [
+            -0.0,
+            0.0,
+            -0.0
+          ]
+        }
+      ]
+    },
+    "buckling": {
+      "span_to_thickness": 68.34,
+      "edges": "simply_supported",
+      "edges_description": "all four edges simply supported",
+      "method": "Rayleigh-Ritz, classical plate theory",
+      "bend_twist_parameters": {
+        "gamma": 0.0711,
+        "delta": 0.0778
+      },
+      "status": "pass",
+      "load_cases": [
+        {
+          "name": "LC1 compression + shear",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "status": "pass",
+          "load_factor": 2.2845,
+          "margin_of_safety": 0.523
+        },
+        {
+          "name": "LC2 tension",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "status": "pass",
+          "load_factor": null,
+          "margin_of_safety": null,
+          "note": "no compressive or shear in-plane load: cannot buckle"
+        }
+      ]
+    }
+  },
+  "not_covered": [
+    "notches, holes and bolted joints (bearing, bypass, open-hole strength)",
+    "impact damage and damage tolerance (compression after impact)",
+    "environment and statistical basis, beyond the single strength_knockdown factor",
+    "ply drops, tapers and free-edge interlaminar stresses",
+    "curved panels, stiffener interaction and postbuckling",
+    "transverse shear and through-thickness stresses",
+    "fatigue, creep and manufacturing defects",
+    "progressive failure after the first ply fails"
+  ],
+  "verdict": "PASS",
+  "reasons": [
+    "all checks passed: layup design rules, first-ply failure (tsai-wu) for 2 load case(s), panel buckling"
+  ],
+  "exit_code": 0
+}

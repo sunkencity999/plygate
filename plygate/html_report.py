@@ -1,0 +1,247 @@
+"""Readable one-page HTML version of a screening report (report.html).
+
+Self-contained: styles are inline and the before/after frames are embedded,
+so the file can be attached to a ticket or opened offline.
+"""
+import base64
+import html
+from pathlib import Path
+
+HTML_FILENAME = "report.html"
+
+_VERDICT_CLASS = {"PASS": "pass", "MARGINAL": "marginal", "FAIL": "fail",
+                  "OUT_OF_ENVELOPE": "envelope", "ERROR": "error",
+                  "INVALID_CONFIG": "error"}
+_STATUS_CLASS = {"pass": "pass", "marginal": "marginal", "fail": "fail",
+                 "info": "info", "not_evaluated": "info"}
+
+CSS = """
+.note{color:var(--muted,#666);font-size:.9rem;margin:.4rem 0 .8rem}
+:root{--ink:#16202b;--muted:#5b6876;--line:#dde3ea;--bg:#f6f8fa;--card:#fff;
+--pass:#1a7f4b;--passbg:#e3f4ea;--marg:#8a5a00;--margbg:#fdf0d0;--fail:#b3261e;
+--failbg:#fbe4e2;--env:#3f4fb5;--envbg:#e6e9fa;--info:#4a5766;--infobg:#e9edf1}
+@media (prefers-color-scheme:dark){:root{--ink:#e6ebf0;--muted:#9aa7b5;--line:#2c3743;
+--bg:#11161c;--card:#19212a;--pass:#6fd39b;--passbg:#143524;--marg:#f0c267;
+--margbg:#3a2c0c;--fail:#ff9a92;--failbg:#431a17;--env:#aab4ff;--envbg:#1f2550;
+--info:#b6c1cd;--infobg:#232d38}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
+font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:30px 0 10px}
+.sub{color:var(--muted);margin:0 0 16px}
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;
+font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+.chip.big{font-size:15px;padding:6px 16px}
+.pass{color:var(--pass);background:var(--passbg)}.marginal{color:var(--marg);background:var(--margbg)}
+.fail,.error{color:var(--fail);background:var(--failbg)}.envelope{color:var(--env);background:var(--envbg)}
+.info{color:var(--info);background:var(--infobg)}
+.banner{border:1px solid var(--line);border-left:4px solid var(--marg);background:var(--card);
+padding:10px 14px;border-radius:6px;margin:16px 0;color:var(--muted);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:10px 0}
+ul.reasons{margin:8px 0 0;padding-left:20px}ul.reasons li{margin:4px 0}
+.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.figs img{width:100%;border:1px solid var(--line);border-radius:8px;background:#fff}
+.figs figcaption{color:var(--muted);font-size:13px}figure{margin:0}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;font-size:14px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere}
+footer{color:var(--muted);font-size:13px;margin-top:34px;border-top:1px solid var(--line);padding-top:12px}
+"""
+
+
+def esc(x):
+    return html.escape(str(x))
+
+
+def _chip(status, big=False):
+    cls = _STATUS_CLASS.get(str(status).lower(), _VERDICT_CLASS.get(str(status), "info"))
+    label = str(status).replace("_", " ")
+    return f'<span class="chip {cls}{" big" if big else ""}">{esc(label)}</span>'
+
+
+def _fmt(x, digits=3):
+    if x is None:
+        return "—"
+    if isinstance(x, bool):
+        return "yes" if x else "no"
+    if isinstance(x, (int, float)):
+        return f"{x:.{digits}g}" if isinstance(x, float) else str(x)
+    return esc(x)
+
+
+def _table(headers, rows):
+    head = "".join(f"<th>{esc(h)}</th>" for h in headers)
+    body = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in row) + "</tr>" for row in rows)
+    return f'<div class="tablewrap"><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>'
+
+
+def _img(path, caption):
+    data = base64.b64encode(Path(path).read_bytes()).decode()
+    return (f'<figure><img alt="{esc(caption)}" src="data:image/png;base64,{data}">'
+            f'<figcaption>{esc(caption)}</figcaption></figure>')
+
+
+def _screen_sections(r):
+    out = []
+    lam = r.get("laminate")
+    if lam:
+        ec = lam["engineering_constants"]
+        shares = ", ".join(f"{a}°: {v:g}%" for a, v in lam["percent_by_angle"].items())
+        out.append("<h2>Laminate</h2><div class='card'><dl class='kv'>"
+                   f"<dt>Stacking sequence</dt><dd class='mono'>[{esc(lam['stacking_sequence'])}]</dd>"
+                   f"<dt>Plies / thickness</dt><dd>{lam['ply_count']} plies, {lam['thickness_mm']:g} mm</dd>"
+                   f"<dt>Share by direction</dt><dd>{esc(shares)}</dd>"
+                   f"<dt>Effective moduli</dt><dd>Ex {ec['Ex_gpa']:g} GPa · Ey {ec['Ey_gpa']:g} GPa · "
+                   f"Gxy {ec['Gxy_gpa']:g} GPa · νxy {ec['nuxy']:g}</dd>"
+                   "</dl></div>")
+    checks = r.get("checks", {})
+    rules = checks.get("design_rules")
+    if rules:
+        rows = [(esc(x["id"].replace("_", " ")), _chip(x["status"]), esc(x["message"]))
+                for x in rules["rules"]]
+        out.append("<h2>Layup design rules</h2>" + _table(["Rule", "Result", "Finding"], rows))
+    st = checks.get("strength")
+    if st and st.get("load_cases"):
+        rows = []
+        for c in st["load_cases"]:
+            crit = c.get("critical") or {}
+            where = (f"ply {crit['ply']} ({crit['angle_deg']:g}°, {crit['location']}), "
+                     f"{esc(crit['mode'])}" if crit else esc(c.get("note", "")))
+            rows.append((esc(c["name"]), _chip(c["status"]),
+                         f"<span class='num'>{_fmt(c.get('strength_ratio'))}</span>",
+                         f"<span class='num'>{_fmt(c.get('margin_of_safety'))}</span>",
+                         f"<span class='num'>{_fmt(c.get('fiber_margin_of_safety'))}</span>",
+                         where))
+        out.append(f"<h2>First-ply failure ({esc(st['criterion'].replace('_', '-'))})</h2>"
+                   + _table(["Load case", "Result", "Strength ratio", "Margin of safety",
+                             "Fiber margin", "Critical ply"], rows)
+                   + "<p class='note'>Margin of safety = strength ratio / factor of safety "
+                     "− 1, at the first failure of any kind. Fiber margin is the same "
+                     "for the first fiber-direction failure. A negative margin with a "
+                     "positive fiber margin means matrix cracking is predicted, not "
+                     "rupture.</p>")
+    ds = checks.get("design_strain")
+    if ds:
+        rows = [(esc(c["name"]), _chip(c["status"]), esc(c["governing"]),
+                 f"<span class='num'>{_fmt(c.get('margin_of_safety'))}</span>")
+                for c in ds["load_cases"]]
+        out.append("<h2>Design strain cutoffs</h2>"
+                   + _table(["Load case", "Result", "Governing", "Margin of safety"], rows))
+    bk = checks.get("buckling")
+    if bk and bk.get("load_cases"):
+        rows = [(esc(c["name"]), _chip(c["status"]),
+                 f"<span class='num'>{_fmt(c.get('load_factor'))}</span>",
+                 f"<span class='num'>{_fmt(c.get('margin_of_safety'))}</span>",
+                 esc(c.get("note", ""))) for c in bk["load_cases"]]
+        out.append(f"<h2>Panel buckling</h2><p class='note'>"
+                   f"{esc(bk.get('edges_description', 'simply supported'))}; "
+                   f"span/thickness {bk['span_to_thickness']:g}.</p>"
+                   + _table(["Load case", "Result", "Buckling load factor",
+                             "Margin of safety", "Note"], rows))
+    elif bk and bk.get("note"):
+        out.append(f"<h2>Panel buckling</h2><div class='card'>{_chip('not_evaluated')} "
+                   f"{esc(bk['note'])}</div>")
+    if r.get("not_covered"):
+        items = "".join(f"<li>{esc(x)}</li>" for x in r["not_covered"])
+        out.append(f"<h2>Not covered by this screen</h2><div class='card'>"
+                   f"<ul class='reasons'>{items}</ul></div>")
+    return out
+
+
+def _drape_sections(r, out_dir):
+    out = []
+    checks = r.get("checks", {})
+    rows = []
+    sr = checks.get("static_residual")
+    if sr:
+        rows.append(("Static residual", _chip(sr["status"]),
+                     f"{_fmt(sr['value_N_rms'])} N RMS = "
+                     f"{_fmt((sr['fraction_of_mean_vertex_load'] or 0) * 100)}% of mean "
+                     f"vertex load (tolerance 25%, fp32 floor about 20%)"))
+    gap = checks.get("interlayer_gap")
+    if gap:
+        rows.append(("Interlayer gap", _chip(gap["status"]),
+                     f"max {_fmt(gap['max_mm'])} mm (pass bar {gap['pass_threshold_mm']:g} mm), "
+                     f"growth {_fmt(gap['growth_mm_per_s'], 2)} mm/s"))
+    en = checks.get("energy_constancy")
+    if en:
+        rows.append(("Energy constancy", _chip(en["status"]),
+                     f"drift {_fmt(en['elastic_drift_J'])} J over {_fmt(en['hold_window_s'])} s"))
+    pr = checks.get("stability_probe")
+    if pr and "after" in pr:
+        gap_txt = (f"; gap {_fmt(pr['kicked'].get('gap_max_mm'))} → "
+                   f"{_fmt(pr['after'].get('gap_max_mm'))} mm"
+                   if "gap_max_mm" in pr["after"] else "")
+        rows.append(("Stability probe", _chip(pr["status"]),
+                     f"{pr['amplitude_m'] * 1000:.2g} mm kick, "
+                     f"{'recovered' if pr['recovered'] else 'did not recover'} in "
+                     f"{pr['steps']} steps{gap_txt}"))
+    if rows:
+        out.append("<h2>Checks</h2>" + _table(["Check", "Result", "Measurement"], rows))
+    hold = r.get("hold")
+    if hold:
+        out.append(f"<div class='card'><strong>About the hold.</strong> {esc(hold['note'])}</div>")
+    figs = [(out_dir / "before.png", "Before: the laminate at rest, pinned at its corners"),
+            (out_dir / "after.png", "After: draped; colour is the gap between plies")]
+    figs = [_img(p, c) for p, c in figs if p.exists()]
+    if figs:
+        out.append("<h2>Frames</h2><div class='figs'>" + "".join(figs) + "</div>")
+    return out
+
+
+def render_html(report: dict, out_dir=None) -> str:
+    out_dir = Path(out_dir) if out_dir else None
+    verdict = report.get("verdict", "ERROR")
+    kind = {"design_screen": "Design screen", "drape_preview": "Drape preview"}.get(
+        report.get("kind"), "Screening")
+    parts = [
+        f"<h1>{esc(report.get('config_name', ''))}</h1>",
+        f"<p class='sub'>{kind} · PlyGate screening report</p>",
+        f"<p><span class='chip big {_VERDICT_CLASS.get(verdict, 'info')}'>"
+        f"{esc(verdict.replace('_', ' '))}</span></p>",
+        f"<div class='banner'>{esc(report.get('disclaimer', ''))}</div>",
+    ]
+    reasons = report.get("reasons") or []
+    if reasons:
+        items = "".join(f"<li>{esc(x)}</li>" for x in reasons)
+        parts.append(f"<h2>Why</h2><div class='card'><ul class='reasons'>{items}</ul></div>")
+    findings = (report.get("envelope") or {}).get("findings") or []
+    if findings:
+        rows = [(_chip({"reject": "fail"}.get(f["severity"], f["severity"])),
+                 esc(f["check"].replace("_", " ")), esc(f["message"])) for f in findings]
+        parts.append("<h2>Envelope findings</h2>" + _table(["Severity", "Check", "Finding"], rows))
+    if report.get("kind") == "design_screen":
+        parts += _screen_sections(report)
+    elif report.get("kind") == "drape_preview":
+        parts += _drape_sections(report, out_dir or Path("."))
+    prov = report.get("provenance", {})
+    rt = report.get("runtime") or {}
+    env = rt.get("environment") or {}
+    kv = [("Run id", prov.get("run_id")), ("Created (UTC)", prov.get("created_utc")),
+          ("PlyGate", f"{prov.get('plygate_version')} (commit {prov.get('git_commit') or 'n/a'})"),
+          ("Config file", f"{prov.get('config_file')} · sha256 {prov.get('config_sha256')}"),
+          ("Python / platform", f"{prov.get('python')} · {prov.get('platform')}"),
+          ("Packages", ", ".join(f"{k} {v}" for k, v in (prov.get("packages") or {}).items() if v))]
+    if rt:
+        kv += [("Device", env.get("gpu") or env.get("device")),
+               ("Checkpoint", f"{rt.get('checkpoint')} · sha256 {rt.get('checkpoint_sha256')}"),
+               ("Wall-clock", f"{rt.get('wallclock_s')} s")]
+    dl = "".join(f"<dt>{esc(k)}</dt><dd class='mono'>{esc(v)}</dd>" for k, v in kv if v)
+    parts.append(f"<h2>Provenance</h2><div class='card'><dl class='kv'>{dl}</dl></div>")
+    parts.append(f"<footer>Schema {esc(report.get('schema_version'))} · the full data "
+                 f"is in <code>screening_report.json</code> next to this file.</footer>")
+    title = f"{report.get('config_name', 'PlyGate')} — {verdict.replace('_', ' ')}"
+    return ("<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+            f"<title>{esc(title)}</title><style>{CSS}</style></head><body>"
+            f"<div class='wrap'>{''.join(parts)}</div></body></html>\n")
+
+
+def write_html(report: dict, out_dir) -> Path:
+    path = Path(out_dir) / HTML_FILENAME
+    path.write_text(render_html(report, out_dir))
+    return path

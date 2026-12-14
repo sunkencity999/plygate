@@ -1,0 +1,173 @@
+<header class="hero"><div class="wrap">
+  <h1>Stop bad layups before they reach the analysis queue</h1>
+  <p class="tagline">Describe a composite laminate in a short text file. In under a second PlyGate checks it against handbook design rules, first-ply-failure margins and panel buckling, and returns <strong>PASS</strong>, <strong>MARGINAL</strong> or <strong>FAIL</strong> with the numbers behind the verdict.</p>
+  <p class="subtag">A pre-screen that protects the validated-FEA capacity that produces FAA certification evidence. Its output is never certification evidence, and every report says so.</p>
+  <div class="chips">
+    <span class="chip pass">PASS</span><span class="chip marginal">MARGINAL</span><span class="chip fail">FAIL</span><span class="chip envelope">OUT OF ENVELOPE</span>
+  </div>
+  <div class="btns">
+    <a class="btn-primary" href="playground.html">Try it in your browser</a>
+    <a class="btn-ghost" href="tutorial.html">Ten-minute tutorial</a>
+    <a class="btn-ghost" href="evidence.html">See the evidence</a>
+  </div>
+</div></header>
+
+<main><div class="wrap">
+
+<section id="why">
+  <h2>Why a certification program wants this</h2>
+  <p class="lede">Certifying a composite part takes analysis evidence from validated FEA, run by specialists whose time is the bottleneck. A share of that time goes to candidates that were never going to work: a panel that buckles below limit load, a layup with no plies in one direction, a stack that warps out of the tool.</p>
+  <p class="lede">Those problems can be found from the stacking sequence, the material and the loads in a fraction of a second. PlyGate does that check at the designer's desk, so the analysts' queue holds candidates worth their time. A layup that passes still needs validated analysis. A layup that fails here did not need to wait a week to find out.</p>
+  <div class="grid3">
+    <div class="panel"><h3>FAA certification</h3><p>The aircraft being approved to fly. Owned by the regulator and the certification program. No software tool does it.</p></div>
+    <div class="panel"><h3>Validated FEA</h3><p>The qualified analysis tools and analyst workflows whose results count as evidence toward certification. Slow, expensive and scarce.</p></div>
+    <div class="panel"><h3>PlyGate screening report</h3><p>This tool's output. A triage result that decides what is worth sending to validated FEA. Nothing regulatory about it.</p></div>
+  </div>
+</section>
+
+<section id="screens">
+  <h2>Two screens, one report format</h2>
+  <div class="grid2">
+    <div class="panel accent">
+      <span class="tag">Design screen · plygate screen</span>
+      <h3>Rules, strength and buckling in real units</h3>
+      <p>Classical laminate theory on the layup you would actually build: GPa, MPa, millimetres, running loads in N/mm.</p>
+      <ul>
+        <li>Six layup design rules on by default, each cited to MIL-HDBK-17 or the NASA guideline review</li>
+        <li>First-ply-failure margin per load case, by Tsai-Wu, maximum stress, maximum strain, Tsai-Hill or Hashin, with the fiber margin reported beside it</li>
+        <li>Panel buckling under combined compression and shear, with simply supported or clamped edges</li>
+        <li>Optional laminate design strain cutoffs and a strength knockdown</li>
+        <li>Runs in about 0.2 s, needs no GPU, and is deterministic</li>
+      </ul>
+    </div>
+    <div class="panel alt">
+      <span class="tag">Drape preview · plygate drape</span>
+      <h3>Does the stack settle and stay bonded?</h3>
+      <p>A learned physics solver drapes a one- or two-ply sheet under gravity, then a classical polish drives it to static equilibrium.</p>
+      <ul>
+        <li>Checks static force balance, interlayer gap and energy constancy, never velocity</li>
+        <li>Perturbs the settled state and checks that it comes back</li>
+        <li>Refuses configurations outside the solver's measured operating range</li>
+        <li>Research preview: normalized units, one validated scene, no physical validation yet</li>
+        <li>About 2 minutes on an Apple-silicon CPU (measured for v{{VERSION}}); about 10 s on an NVIDIA GPU (measured for v0.1)</li>
+      </ul>
+    </div>
+  </div>
+  <p>Both write the same <code>screening_report.json</code> with the verdict, every check and threshold, the reasons in plain language, and a provenance block (tool version, source commit, config hash, package versions, timestamp), plus a self-contained <code>report.html</code> for people.</p>
+</section>
+
+<section id="features">
+  <h2>What it does, and where to learn each part</h2>
+  <p class="lede">Each feature links to the place in the tutorial or the live demo that teaches it.</p>
+  <div class="features">
+    <div class="feature"><h3>Live design screen</h3><p>Change a layup, a panel or a load in the browser and watch the verdict, the margins and the 3D buckling shape respond.</p><a href="playground.html">Open the playground</a></div>
+    <div class="feature"><h3>One command, one verdict</h3><p><code>plygate screen</code> checks rules, first-ply failure and buckling in about 0.2 s and exits with a code a pipeline can gate on.</p><a href="tutorial.html#first-run">Tutorial step 2: run it</a></div>
+    <div class="feature"><h3>A report that explains itself</h3><p>Every margin, the governing ply and mode, the handbook paragraph behind each rule, and what the screen did not cover.</p><a href="tutorial.html#read">Tutorial step 3: read the report</a></div>
+    <div class="feature"><h3>Layup notation and strict configs</h3><p>Write <code>[45/-45/0_2/90]s</code> the way it appears on a drawing. A misspelled key is an error, never a silent default.</p><a href="tutorial.html#notation">Tutorial step 4: try the notation</a></div>
+    <div class="feature"><h3>Buckling with real edge conditions</h3><p>Combined compression and shear, bend-twist coupling kept, simply supported or clamped edges, and a refusal when the panel is too thick for the theory.</p><a href="playground.html#m=IM7%2F8552&l=%5B45%2F-45%2F0%2F90%5D2s&a=600&b=200&e=simply_supported&nx=-160&ny=0&nxy=20&fs=1.5&kd=1">See a panel buckle in 3D</a></div>
+    <div class="feature"><h3>Your program's settings</h3><p>Your material data, factor of safety, knockdown, design strain cutoffs and rule severities, in the config or a shared library file.</p><a href="tutorial.html#tune">Tutorial step 6: set it up</a></div>
+    <div class="feature"><h3>Batch, CI gate and retrospective study</h3><p>Screen a folder, sort candidates in one table, block a hand-off on the exit code, and score the screen against layups whose outcome you know.</p><a href="tutorial.html#batch">Tutorial step 7: batch and gate</a></div>
+    <div class="feature"><h3>Evidence you can rerun</h3><p><code>plygate validate</code> recomputes {{N_VALUES}} published values and NASA and NCAMP test comparisons on your own machine.</p><a href="evidence.html">Read the evidence</a></div>
+    <div class="feature"><h3>Drape preview in 3D</h3><p>A learned solver with a classical polish checks that a stack settles and stays bonded. Rotate the real results below.</p><a href="#drape-examples">Explore a drape result</a></div>
+  </div>
+</section>
+
+<section id="run">
+  <h2>What a run looks like</h2>
+  <pre class="code"><span class="c"># the whole config</span>
+name: skin-panel-A
+material: IM7/8552                <span class="c"># from the built-in library, or your own data</span>
+layup: "[45/-45/0/90]2s"
+panel: {a_mm: 600, b_mm: 200}
+loads:
+  - {name: LC1 compression + shear, type: limit, nx: -160, nxy: 20}   <span class="c"># N/mm</span>
+
+$ plygate screen skin-panel-A.yaml --out results/
+design screen: skin-panel-A  (16 plies, IM7/8552, 1 load case(s))
+
+==== VERDICT: <span class="bad">FAIL</span> ====
+  - buckling: load case 'LC1 compression + shear' buckles: the panel buckles at
+    0.91x the applied load against a factor of 1.5 (margin of safety -0.39)
+screening report: results/skin-panel-A/screening_report.json</pre>
+  <p>The exit code carries the verdict, so the same command gates a design-automation loop or a CI job: <code>0</code> PASS, <code>1</code> FAIL, <code>2</code> MARGINAL, <code>3</code> OUT_OF_ENVELOPE. A broken run is never confused with a failed laminate: <code>4</code> means the tool errored and <code>5</code> means the config was invalid.</p>
+</section>
+
+<section id="evidence">
+  <h2>Checked against published results and laboratory tests</h2>
+  <p class="lede">Every release is compared against {{N_VALUES}} published values from textbooks, NAFEMS and vendor benchmarks, NASA reports and the NCAMP qualification database. Run <code>plygate validate</code> to see them on your own machine.</p>
+  <div class="tiles">
+    <div class="tile"><div class="value">{{N_PASSED}} / {{N_CHECKED}}</div><div class="label">checked values within their stated tolerance</div></div>
+    <div class="tile"><div class="value">≤ 0.5%</div><div class="label">difference from NASA's own buckling analysis of six laminates (TP-3007)</div></div>
+    <div class="tile"><div class="value">−6% to +13%</div><div class="label">difference from the measured buckling loads of those plates</div></div>
+    <div class="tile"><div class="value">within 5%</div><div class="label">of measured stiffness for twelve laminates (NASA, NCAMP)</div></div>
+  </div>
+  <p>The same page shows where the screen is <em>not</em> conservative and where thin-laminate theory stops being valid. <a href="evidence.html">Read the evidence</a>.</p>
+</section>
+
+<section id="examples">
+  <h2>Design screen examples</h2>
+  <p class="lede">Four configs that ship in the repository, with the reports this release produced for them.</p>
+  {{SCREEN_GALLERY}}
+</section>
+
+<section id="drape-examples">
+  <h2>Drape preview examples</h2>
+  <p class="lede">The final state of each shipped run, in 3D. Drag to rotate. The surface is the top ply, coloured by its gap from the bottom ply. The slider sets how far that separation is exaggerated: at ×1 it is true scale.</p>
+  {{DRAPE_3D}}
+  <h3>The same four runs as reports</h3>
+  {{DRAPE_GALLERY}}
+  <div class="note"><p><strong>Read the FAIL correctly.</strong> stiff-bond-transient and hybrid-rescue are the same laminate. The failure comes from running the learned solver without its polish, and the report says so: <code>attribution: solver_artifact_possible</code>. The pair is kept as a demonstration that the checks catch a solver that has not converged. It is not an example of a bad laminate.</p></div>
+</section>
+
+<section id="fit">
+  <h2>Where it fits in the workflow</h2>
+  <div class="grid4 steps">
+    <div class="step"><span class="num">1</span><h3>At the desk</h3><p>A designer screens a candidate in seconds and fixes rule violations and thin margins before anyone else sees it.</p></div>
+    <div class="step"><span class="num">2</span><h3>In a trade study</h3><p><code>plygate batch</code> screens a folder of candidates and writes one summary table to sort them.</p></div>
+    <div class="step"><span class="num">3</span><h3>At the gate</h3><p>The exit code blocks a hand-off to analysis in CI. The report travels with the request, with its provenance.</p></div>
+    <div class="step"><span class="num">4</span><h3>In review</h3><p>A retrospective batch against layups with known outcomes measures how many analysis runs the gate would have saved.</p></div>
+  </div>
+</section>
+
+<section id="install">
+  <h2>Install and run it locally</h2>
+  <p class="lede">PlyGate is a local command-line tool. Design data stays on company machines; nothing is uploaded and nothing needs a network after install.</p>
+  <pre class="code">git clone https://github.com/sunkencity999/plygate plygate
+cd plygate
+./install.sh                      <span class="c"># creates .venv, installs, runs three smoke tests</span>
+source .venv/bin/activate
+plygate screen configs/screen/skin-panel-pass.yaml --out results/</pre>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Platform</th><th>Design screen</th><th>Drape preview</th></tr></thead>
+    <tbody>
+      <tr><td>Linux + NVIDIA GPU</td><td class="ok">Works</td><td>Reference platform for v0.1 (about 10 s per demo on an RTX 5090). The v0.2 changes have not been re-run on GPU yet.</td></tr>
+      <tr><td>macOS, Apple silicon</td><td class="ok">Works, tested</td><td class="ok">Works on CPU. Measured for v0.2 on an M4 Max: about 2 minutes for the full demo.</td></tr>
+      <tr><td>Linux, CPU only</td><td class="ok">Works</td><td>Works, slow: 17 minutes for the full demo on a 24-core x86 machine (measured for v0.1).</td></tr>
+      <tr><td>Windows</td><td class="meh">Expected, untested</td><td class="meh">Untested. WSL2 behaves like Linux.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Version 0.1 crashed on import on macOS and native Windows because of a GPU-only dependency. Version 0.2 removes that dependency from the import path, and the installer now runs a real solve instead of checking <code>--help</code>.</p>
+</section>
+
+<section id="limits">
+  <h2>Limits</h2>
+  <div class="banner">PlyGate output is never FAA certification evidence. A PASS means a candidate is worth validated-FEA time, and nothing more.</div>
+  <div class="limits">
+    <h3>What the design screen does not cover</h3>
+    <ul>
+      <li>Notches, holes and bolted joints; impact damage and damage tolerance.</li>
+      <li>Hot/wet and cold conditions and statistical basis values, beyond a single strength knockdown you supply.</li>
+      <li>Ply drops, tapers, free-edge and through-thickness stresses; curved panels, stiffeners and postbuckling.</li>
+      <li>Thick laminates: below a span-to-thickness ratio of 20 it declines to give a buckling margin.</li>
+      <li>Strength after the first ply fails. With mean lamina strengths it is not conservative in compression; see <a href="evidence.html#strength">the evidence</a>.</li>
+    </ul>
+    <h3 style="margin-top:16px">What the drape preview does not cover</h3>
+    <ul>
+      <li>It is single precision, one or two plies, one gravity-drape scene, in normalized units. It has not been compared with physical forming trials.</li>
+      <li>Its limits are measured facts about one solver and one checkpoint, not general composite-engineering constants.</li>
+    </ul>
+  </div>
+  <p>The mechanics defaults (factor of safety, failure criterion, rule severities, thickness thresholds) come from public handbooks. They are settings, and the group that owns your analysis methods should review and set them before the screen is used as a gate.</p>
+</section>
+
+</div></main>

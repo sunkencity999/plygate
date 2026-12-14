@@ -1,0 +1,143 @@
+{
+  "schema_version": "2.0",
+  "report_type": "plygate.screening_report",
+  "kind": "drape_preview",
+  "disclaimer": "PlyGate is a preview-grade pre-screen that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. This screening report is NEVER FAA certification evidence.",
+  "config_name": "stiff-bond-transient",
+  "provenance": {
+    "run_id": "b6e80f8d79674b19b2116e30ec1e95f0",
+    "created_utc": "2026-12-14T00:38:16Z",
+    "plygate_version": "0.2.0",
+    "git_commit": "b72619308ece-dirty",
+    "python": "3.13.18",
+    "platform": "Darwin arm64",
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "PyYAML": "6.0.4",
+      "torch": "2.15.0",
+      "warp-lang": "1.20.1"
+    },
+    "config_file": "stiff-bond-transient.yaml",
+    "config_sha256": "39b49d464573dbaf249cb49e07291622627e5a323743989cfc61b026059a2905"
+  },
+  "config": {
+    "name": "stiff-bond-transient",
+    "plies": 2,
+    "angles_deg": [
+      0.0,
+      90.0
+    ],
+    "e1": 200.0,
+    "e2": 40.0,
+    "nu12": 0.3,
+    "g12": 20.0,
+    "bond_stiffness": 1000.0,
+    "bending_stiffness": 0.0005,
+    "density": 0.2,
+    "mesh_n": 65,
+    "side_m": 1.0,
+    "pin_height_m": 0.8,
+    "duration_s": 10.0,
+    "dt": 0.0033333333333333335,
+    "polish": "none",
+    "switch_time_s": 2.0,
+    "iterations": 50,
+    "lbfgs_iter_cap": 60,
+    "lbfgs_history": 8,
+    "check_stride": 30,
+    "stability_probe": true
+  },
+  "envelope": {
+    "status": "ok",
+    "findings": [
+      {
+        "severity": "info",
+        "check": "delamination_risk",
+        "message": "stiff bond (k = 1000) at low bending stiffness (0.0005 < 0.16) with no polish: experiments 003/004 measured optimizer-injected delamination (~2.2-2.7 mm/s gap growth) in exactly this regime. The run proceeds; expect the gap and energy checks to fail."
+      },
+      {
+        "severity": "info",
+        "check": "solver_attribution",
+        "message": "polish is 'none': this run uses the learned optimizer alone. Experiments 003/004 proved that optimizer injects energy during long holds, so a FAIL here can be a solver artifact rather than a property of the laminate. Re-run with the default polish before drawing a design conclusion."
+      }
+    ],
+    "adjustments": {
+      "iterations": 50
+    }
+  },
+  "checks": {
+    "static_residual": {
+      "status": "fail",
+      "value_N_rms": 2.3693406181254035,
+      "hold_peak_N_rms": 2.3693406181254035,
+      "fp32_floor_N_rms": 9.294107167079346e-05,
+      "tolerance_N_rms": 0.00011617633958849183,
+      "fraction_of_mean_vertex_load": 5098.5868,
+      "note": "fp32 floor: no fp32 method, learned or classical, can be trusted a static residual much below ~20% of the per-vertex gravity load (experiment 005, frozen-step probe). True engineering statics (<<1% load) needs fp64/Newton \u2014 outside PlyGate's preview scope."
+    },
+    "interlayer_gap": {
+      "status": "fail",
+      "max_mm": 17.3857,
+      "mean_mm": 0.076348,
+      "hold_peak_mm": 17.3857,
+      "growth_mm_per_s": 2.521276829268292,
+      "pass_threshold_mm": 1.0,
+      "marginal_ceiling_mm": 3.6,
+      "growth_fail_threshold_mm_per_s": 0.5
+    },
+    "energy_constancy": {
+      "status": "fail",
+      "elastic_drift_J": 4.271348,
+      "elastic_peak_rise_J": 4.271348,
+      "hold_window_s": 3.9,
+      "pass_threshold_J": 0.02,
+      "fail_threshold_J": 1.0
+    },
+    "fixed_point": {
+      "status": "info",
+      "max_displacement_last_step_m": null,
+      "note": "at an exact quasi-static fixed point the positions stop changing (displacement = 0); velocity is derived as displacement/dt and reads 0 there"
+    },
+    "velocity_informational": {
+      "status": "info",
+      "final_max_velocity_m_s": 0.0016451964620500803
+    },
+    "drape_sanity": {
+      "status": "info",
+      "center_sag_m": 0.2293,
+      "edge_sag_ratio": 1.0647
+    }
+  },
+  "velocity_note": "Velocity is reported for information only and is NEVER a pass criterion: nedo-experiments 004/005 measured states with mm/s velocities ('looks settled') whose static residual was 3,700x the per-vertex load and whose interlayer gap was growing at +2.2 mm/s. The verdict uses static residual + gap + energy constancy.",
+  "hold": {
+    "static": false,
+    "polish_inner_iterations_in_window": null,
+    "note": "The state was still being updated during the judged window; energy and gap-growth checks are measurements of that motion."
+  },
+  "attribution": "solver_artifact_possible",
+  "verdict": "FAIL",
+  "reasons": [
+    "static residual 2.37 N RMS is 20394x the tolerance (0.000116 N RMS = 25% of mean per-vertex load) \u2014 the solve did not reach a trustworthy static state",
+    "interlayer gap is GROWING at +2.52 mm/s during what should be a static hold \u2014 the optimizer-injected signature measured in experiments 003/004 (blisters grow at +1.8..+2.7 mm/s and can pop and re-form)",
+    "interlayer gap reached 17.39 mm in the judged window (final 17.39 mm), above the bounded-compliance ceiling (3.6 mm, experiment 003) \u2014 the plies have separated",
+    "elastic energy ROSE +4.27 J over the judged window, with no physical source \u2014 the energy-injection signature measured in experiments 003/004/005 (gravity flat while elastic terms climb)",
+    "This run used the learned optimizer alone (polish: none). Experiments 003/004 proved that optimizer injects energy during long holds, so this failure may be a solver artifact, not a property of the laminate. Re-run with the default quasi-static polish before drawing a design conclusion."
+  ],
+  "exit_code": 1,
+  "runtime": {
+    "wallclock_s": 615.37,
+    "environment": {
+      "device": "cpu",
+      "torch": "2.15.0",
+      "warp": "1.20.1",
+      "triton": false
+    },
+    "checkpoint": "2026-12-05.pt",
+    "checkpoint_sha256": "2be06733c735120e89ad008b1a79e216290a3026db9b83d5cb6389e06b3c498f",
+    "n_vertices": 8450,
+    "polish": "none",
+    "learned_iterations_per_step": 50,
+    "polish_inner_iterations_total": 0
+  }
+}

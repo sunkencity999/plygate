@@ -1,0 +1,660 @@
+"""Benchmark definitions: published numbers and the PlyGate calculation of each.
+
+Three categories:
+
+  published   A textbook, benchmark-standard or agency analysis result that the
+              same theory should reproduce.  A miss beyond the tolerance fails
+              `plygate validate`.
+  measured    Laboratory test results (NASA, NCAMP/FAA programs).  These show
+              how far thin-laminate theory is from physical panels; the
+              tolerance is a regression band around the observed difference.
+  limit       Three-dimensional or shear-deformable reference solutions for
+              cases outside thin-plate theory.  Reported for information: they
+              are where the envelope thresholds come from.
+
+Every reference value below was read in the cited public document.  Numbers
+are quoted in the document's own units; conversions are done in code.
+"""
+import math
+from dataclasses import dataclass, field
+
+import numpy as np
+
+from ..laminate import buckling as bk
+from ..laminate import clt
+from ..laminate import failure as fl
+from ..laminate.layup import parse_layup
+
+PSI = 6894.757
+KSI = 6.894757e6
+MSI = 6.894757e9
+INCH = 0.0254
+LBF = 4.4482216
+
+
+@dataclass
+class Row:
+    quantity: str
+    reference: float
+    computed: float
+    unit: str = ""
+    tol_pct: float = None          # None -> information only
+    kind: str = "match"            # match | below (computed must not exceed reference) | info
+    note: str = ""
+
+    @property
+    def deviation_pct(self):
+        if self.reference == 0:
+            return 0.0 if self.computed == 0 else math.inf
+        return 100.0 * (self.computed / self.reference - 1.0)
+
+    @property
+    def status(self):
+        if self.kind == "info" or (self.kind == "match" and self.tol_pct is None):
+            return "info"
+        if self.kind == "below":
+            return "pass" if self.computed <= self.reference * (1.0 + 1e-9) else "fail"
+        return "pass" if abs(self.deviation_pct) <= self.tol_pct else "fail"
+
+    def to_dict(self):
+        return {"quantity": self.quantity, "reference": self.reference,
+                "computed": self.computed, "unit": self.unit,
+                "deviation_pct": round(self.deviation_pct, 3),
+                "tolerance_pct": self.tol_pct, "kind": self.kind,
+                "status": self.status, "note": self.note}
+
+
+@dataclass
+class Benchmark:
+    id: str
+    title: str
+    category: str
+    source: str
+    url: str
+    setup: str
+    rows: list = field(default_factory=list)
+    notes: str = ""
+
+    def to_dict(self):
+        rows = [r.to_dict() for r in self.rows]
+        checked = [r for r in rows if r["status"] != "info"]
+        devs = [abs(r["deviation_pct"]) for r in rows if math.isfinite(r["deviation_pct"])]
+        return {"id": self.id, "title": self.title, "category": self.category,
+                "source": self.source, "url": self.url, "setup": self.setup,
+                "notes": self.notes, "rows": rows,
+                "checked": len(checked),
+                "passed": sum(r["status"] == "pass" for r in checked),
+                "max_abs_deviation_pct": round(max(devs), 3) if devs else None,
+                "status": ("fail" if any(r["status"] == "fail" for r in rows) else
+                           "pass" if checked else "info")}
+
+
+# ---- helpers -----------------------------------------------------------------
+def _lam(layup, t, e1, e2, g12, nu12):
+    angles = layup if isinstance(layup, list) else parse_layup(layup)
+    return [clt.Ply(float(a), t, e1, e2, g12, nu12) for a in angles]
+
+
+def _ex(plies):
+    A, B, D = clt.abd(plies)
+    return clt.engineering_constants(A, B, D, sum(p.thickness for p in plies))["Ex"]
+
+
+def _navier(plies, a, b, q0, uniform_terms=0):
+    """Centre deflection and centre curvature amplitudes of a simply supported,
+    specially orthotropic plate (Navier solution).  Sinusoidal load unless
+    `uniform_terms` > 0, which sums the double series for uniform pressure."""
+    D = clt.abd(plies)[2]
+    terms = ([(1, 1, q0)] if not uniform_terms else
+             [(m, n, 16.0 * q0 / (math.pi ** 2 * m * n))
+              for m in range(1, uniform_terms + 1, 2) for n in range(1, uniform_terms + 1, 2)])
+    w = kx = ky = kxy = 0.0
+    for m, n, q in terms:
+        al, be = m * math.pi / a, n * math.pi / b
+        amp = q / (D[0, 0] * al ** 4 + 2 * (D[0, 1] + 2 * D[2, 2]) * al ** 2 * be ** 2
+                   + D[1, 1] * be ** 4)
+        sign = math.sin(m * math.pi / 2) * math.sin(n * math.pi / 2)
+        w += amp * sign
+        kx += amp * al ** 2 * sign
+        ky += amp * be ** 2 * sign
+        kxy += 2.0 * amp * al * be          # magnitude at the plate corner
+    return w, kx, ky, kxy
+
+
+def _first_failure(plies, strengths, n_unit):
+    """Laminate stress (Pa) at first-ply failure by each criterion, and at
+    first fiber failure, for a load direction n_unit (N/m per unit)."""
+    A, B, D = clt.abd(plies)
+    h = sum(p.thickness for p in plies)
+    eps0, kappa = clt.midplane_response(A, B, D, np.asarray(n_unit, float) * h, np.zeros(3))
+    states = clt.ply_states(plies, eps0, kappa)
+    out = {c: min(fl.strength_ratio(c, s, strengths, plies[s["ply"] - 1])[0] for s in states)
+           for c in fl.CRITERIA}
+    fiber = math.inf
+    for s in states:
+        s1 = float(s["stress_12"][0])
+        if s1 > 0:
+            fiber = min(fiber, strengths.xt / s1)
+        elif s1 < 0:
+            fiber = min(fiber, strengths.xc / -s1)
+    out["fiber"] = fiber
+    return out
+
+
+# ---- published: textbook laminate analysis ------------------------------------------
+KAW = ("Kaw, Mechanics of Composite Materials, 2nd ed. (CRC, 2006)")
+KAW_MAT = dict(e1=181e9, e2=10.3e9, g12=7.17e9, nu12=0.28)
+
+
+def kaw_abd():
+    plies = _lam([0, 30, -45], 5e-3, **KAW_MAT)
+    A, B, D = clt.abd(plies)
+    ref = {
+        "A": ([1.739e9, 3.884e8, 5.663e7, 4.533e8, -1.141e8, 4.525e8], A, "Pa·m"),
+        "B": ([-3.129e6, 9.855e5, -1.072e6, 1.158e6, -1.072e6, 9.855e5], B, "Pa·m²"),
+        "D": ([3.343e4, 6.461e3, -5.240e3, 9.320e3, -5.596e3, 7.663e3], D, "Pa·m³"),
+    }
+    idx = [(0, 0, "11"), (0, 1, "12"), (0, 2, "16"), (1, 1, "22"), (1, 2, "26"), (2, 2, "66")]
+    rows = []
+    for name, (vals, mat, unit) in ref.items():
+        for (i, j, lab), v in zip(idx, vals):
+            rows.append(Row(f"{name}{lab}", v, float(mat[i, j]), unit, 0.1))
+    return Benchmark(
+        "kaw-abd", "Stiffness matrices of an unsymmetric [0/30/-45] laminate", "published",
+        f"{KAW}, Example 4.2", "https://www.routledge.com/9780849313431",
+        "Three 5 mm graphite/epoxy plies (E1 181 GPa, E2 10.3 GPa, G12 7.17 GPa, "
+        "ν12 0.28). All 18 independent terms of A, B and D.",
+        rows,
+        "The book prints B16 and B26 as -1.972e6 in one place and -1.072e6 in another; "
+        "-1.072e6 is the consistent value and is used here.")
+
+
+def kaw_response():
+    plies = _lam([0, 30, -45], 5e-3, **KAW_MAT)
+    A, B, D = clt.abd(plies)
+    eps0, kappa = clt.midplane_response(A, B, D, np.array([1000.0, 1000.0, 0.0]), np.zeros(3))
+    st = clt.ply_states(plies, eps0, kappa)   # [ply1 bottom, ply1 top, ply2 bottom, ...]
+    rows = [Row(n, r, float(v), u, 0.2) for n, r, v, u in (
+        ("midplane strain εx", 3.123e-7, eps0[0], ""),
+        ("midplane strain εy", 3.492e-6, eps0[1], ""),
+        ("midplane strain γxy", -7.598e-7, eps0[2], ""),
+        ("curvature κx", 2.971e-5, kappa[0], "1/m"),
+        ("curvature κy", -3.285e-4, kappa[1], "1/m"),
+        ("curvature κxy", 4.101e-4, kappa[2], "1/m"),
+    )]
+    # The book's "top" of a ply is the surface nearer z = -h/2 (PlyGate's "bottom").
+    table = [
+        ("0° ply, z = -7.5 mm", st[0]["stress_xy"], (3.351e4, 6.188e4, -2.750e4), "σx σy τxy"),
+        ("30° ply, z = -2.5 mm", st[2]["stress_12"], (9.973e4, 4.348e4, 1.890e4), "σ1 σ2 τ12"),
+        ("-45° ply, z = +2.5 mm", st[4]["stress_12"], (2.586e5, 2.123e4, -1.638e4), "σ1 σ2 τ12"),
+        ("-45° ply, z = +7.5 mm", st[5]["stress_12"], (-6.285e4, 1.898e4, -3.533e3), "σ1 σ2 τ12"),
+    ]
+    for where, got, ref, names in table:
+        for name, g, r in zip(names.split(), got, ref):
+            rows.append(Row(f"{name} in {where}", r, float(g), "Pa", 0.2))
+    return Benchmark(
+        "kaw-response", "Strains, curvatures and ply stresses under Nx = Ny = 1000 N/m",
+        "published", f"{KAW}, Example 4.3 and Tables 4.1-4.4",
+        "https://www.routledge.com/9780849313431",
+        "The same [0/30/-45] laminate under biaxial tension. Midplane strains, "
+        "curvatures and ply stresses in laminate and material axes.", rows)
+
+
+def kaw_failure():
+    ply = _lam([60], 1e-3, **KAW_MAT)
+    strengths = fl.Strengths(1500e6, 1500e6, 40e6, 246e6, 68e6)
+    # applied stress (2, -3, 4) MPa per unit S -> strength ratio is S in MPa
+    res = _first_failure(ply, strengths, [2e6, -3e6, 4e6])
+    rows = [
+        Row("maximum stress: S at failure", 16.33, res["max_stress"], "MPa", 0.1),
+        Row("maximum strain: S at failure", 16.33, res["max_strain"], "MPa", 0.1),
+        Row("Tsai-Hill with strengths chosen by stress sign: S at failure", 16.06,
+            res["tsai_hill"], "MPa", 0.1,
+            note="the book calls this the modified Tsai-Hill theory"),
+        Row("Tsai-Wu (F12 = -0.5·sqrt(F11·F22)): S at failure", 22.39, res["tsai_wu"],
+            "MPa", 0.1),
+    ]
+    return Benchmark(
+        "kaw-failure", "Four failure theories on a 60° lamina under combined stress",
+        "published", f"{KAW}, Examples 2.13, 2.17, 2.18, 2.19",
+        "https://www.routledge.com/9780849313431",
+        "One graphite/epoxy ply at 60° under σx = 2S, σy = -3S, τxy = 4S. Strengths "
+        "1500/1500/40/246/68 MPa. The largest S before failure by each theory.", rows)
+
+
+def nafems_strength():
+    plies = _lam([90, -45, 45, 0], 0.05e-3, 207e9, 7.6e9, 5e9, 0.3)
+    strengths = fl.Strengths(500e6, 350e6, 5e6, 75e6, 35e6)
+    A, B, D = clt.abd(plies)
+    eps0, kappa = clt.midplane_response(A, B, D, np.array([1500.0, 0, 0]), np.zeros(3))
+    st = clt.ply_states(plies, eps0, kappa)
+    rows = [Row(n, r, float(v), "", 0.1) for n, r, v in (
+        ("midplane strain εx", 3.176e-4, eps0[0]),
+        ("midplane strain εy", -1.447e-4, eps0[1]),
+        ("midplane strain γxy", 1.108e-4, eps0[2]))]
+    tsai_wu = (1.1223, 2.53671, 14.304, 31.879)
+    hill = (1.1325, 2.4748, 15.157, 27.124)
+    for i in range(4):
+        mid = (st[2 * i]["stress_12"] + st[2 * i + 1]["stress_12"]) / 2.0
+        ang = plies[i].angle_deg
+        rows.append(Row(f"Tsai-Wu reserve factor, ply {i + 1} ({ang:g}°)", tsai_wu[i],
+                        fl.tsai_wu(mid, strengths)[0], "", 0.1))
+        last = i == 3
+        rows.append(Row(
+            f"Tsai-Hill reserve factor, ply {i + 1} ({ang:g}°)", hill[i],
+            fl.tsai_hill(mid, strengths)[0], "", None if last else 0.1,
+            kind="info" if last else "match",
+            note=("convention difference: for mixed-sign stresses the reference uses "
+                  "the compressive strength in the σ1·σ2 term; PlyGate uses the "
+                  "strength matching the sign of σ1") if last else ""))
+    return Benchmark(
+        "nafems-strength", "NAFEMS laminated-shell strength benchmark (reserve factors)",
+        "published",
+        "Hopkins, NAFEMS composite benchmarks; theory values as tabulated in the Altair "
+        "OptiStruct verification manual, problem OS-V: 0531",
+        "https://www.help.altair.com/2021/hwsolvers/os/topics/solvers/os/"
+        "nafems_laminated_shell_strength_analysis_mechanical_load_1_r.htm",
+        "Unsymmetric [90/-45/45/0] laminate, 0.05 mm plies (E1 207 GPa, E2 7.6 GPa, "
+        "G12 5.0 GPa, ν12 0.3; strengths 500/350/5/75/35 MPa) under Nx = 1500 N/m. "
+        "Reserve factors at ply mid-thickness.", rows)
+
+
+def navier_bending():
+    rows = []
+    mat = dict(e1=25.0, e2=1.0, g12=0.5, nu12=0.25)
+    q = clt.reduced_stiffness(**mat)
+    a = 100.0
+    for name, angles, z_y, sy_ref in (("[0/90/0]", [0, 90, 0], 1 / 6, None),
+                                      ("[0/90/90/0]", [0, 90, 90, 0], 1 / 4, 0.2694)):
+        plies = _lam(angles, 1.0 / len(angles), **mat)
+        w, kx, ky, kxy = _navier(plies, a, a, 1.0)
+        rows.append(Row(f"{name}: centre deflection 100·w·E2·h³/(q·a⁴)", 0.4313,
+                        100.0 * w / a ** 4, "", 0.05))
+        rows.append(Row(f"{name}: σx at the surface, ·h²/(q·a²)", 0.5387,
+                        (q[0, 0] * kx + q[0, 1] * ky) * 0.5 / a ** 2, "", 0.05))
+        if sy_ref:
+            rows.append(Row(f"{name}: σy in the 90° ply at z = h/4", sy_ref,
+                            (q[0, 0] * ky + q[0, 1] * kx) * z_y / a ** 2, "", 0.05))
+            rows.append(Row(f"{name}: τxy at the corner, surface", 0.0213,
+                            q[2, 2] * kxy * 0.5 / a ** 2, "", 0.2))
+    return Benchmark(
+        "plate-bending", "Cross-ply plates under sinusoidal pressure (classical plate theory)",
+        "published",
+        "Classical-plate-theory values of Reddy, as tabulated in Phan, 'Linear Analysis of "
+        "Laminated Composite Plates Using a Higher-Order Shear Deformation Theory', MS "
+        "thesis, Virginia Tech (1984), Tables 1-2; and in Bacciocchi & Tarantino, "
+        "Materials 14 (2021), Table 1",
+        "https://vtechworks.lib.vt.edu/items/c5f52f4d-f943-48a1-99c1-cc9897ce28f0",
+        "Simply supported square plates, E1/E2 = 25, G12/E2 = 0.5, ν12 = 0.25, "
+        "load q·sin(πx/a)·sin(πy/a). Checks the bending stiffness D and stress "
+        "recovery through the thickness.", rows)
+
+
+def ansys_vm82():
+    plies = _lam([0, 90, 90, 0], 0.025, 25e6, 1e6, 0.5e6, 0.25)
+    w = _navier(plies, 10.0, 10.0, 1.0, uniform_terms=199)[0]
+    return Benchmark(
+        "vm82", "Simply supported cross-ply plate under uniform pressure", "published",
+        "Ansys Mechanical APDL Verification Manual, VM82 (reference: Reddy, ASCE J. Eng. "
+        "Mech. 110(5), 1984)",
+        "https://ansyshelp.ansys.com/public/views/secured/corp/v252/en/ans_vm/Hlp_V_VM82.html",
+        "[0/90/90/0] square plate, a = 10 m, h = 0.1 m (span/thickness 100), pressure "
+        "1 N/m². The target is a shear-deformable result; thin-plate theory should "
+        "sit just below it.",
+        [Row("centre deflection", 0.0683, w, "m", 1.0)])
+
+
+def nafems_strip():
+    t = [0.1, 0.1, 0.1, 0.4, 0.1, 0.1, 0.1]
+    plies = [clt.Ply(a, ti * 1e-3, 100e9, 5e9, 3e9, 0.4)
+             for a, ti in zip([0, 90, 0, 90, 0, 90, 0], t)]
+    D = clt.abd(plies)[2]
+    d = np.linalg.inv(D)
+    load, span = 10e3, 0.030                    # N per metre of width; m
+    moment = load * span / 4.0
+    q = clt.reduced_stiffness(100e9, 5e9, 3e9, 0.4)
+    kx, ky = d[0, 0] * moment, d[0, 1] * moment
+    sigma = (q[0, 0] * kx + q[0, 1] * ky) * 0.5e-3
+    defl = load * span ** 3 * d[0, 0] / 48.0
+    return Benchmark(
+        "nafems-r0031-1", "NAFEMS R0031/1: laminated strip in three-point bending",
+        "published",
+        "NAFEMS R0031 test 1; target values as tabulated in the Abaqus Benchmarks Guide "
+        "4.9.1 and the Altair OptiStruct verification manual OS-V: 0500",
+        "https://www.help.altair.com/2021/hwsolvers/os/topics/solvers/os/"
+        "nafems_composites_laminated_strip_r.htm",
+        "Seven-ply 0/90 strip, 1 mm thick, 30 mm span, line load 10 N/mm at midspan "
+        "(E1 100 GPa, E2 5 GPa, ν12 0.4). The targets come from a 3-D solution.",
+        [Row("bending stress σ11 at the bottom surface, midspan", 684.0, sigma / 1e6,
+             "MPa", 0.5),
+         Row("midspan deflection", 1.06, defl * 1e3, "mm", None, kind="info",
+             note="the target includes transverse-shear deflection, which thin-laminate "
+                  "theory leaves out (span/thickness is 30)")],
+        "The benchmark's third target, interlaminar shear stress, is outside what "
+        "PlyGate computes.")
+
+
+# ---- published: buckling ---------------------------------------------------------------
+PHAN = ("Phan, 'Linear Analysis of Laminated Composite Plates Using a Higher-Order Shear "
+        "Deformation Theory', MS thesis (advisor J. N. Reddy), Virginia Tech (1984)")
+PHAN_URL = "https://vtechworks.lib.vt.edu/items/c5f52f4d-f943-48a1-99c1-cc9897ce28f0"
+
+
+def _nd_buckling(plies, reduced=False):
+    A, B, D = clt.abd(plies)
+    if reduced:
+        D = D - B @ np.linalg.solve(A, B)
+    a = 100.0 * sum(p.thickness for p in plies)
+    h = sum(p.thickness for p in plies)
+    return bk.buckling_factor(D, a, a, nx=-1.0) * a * a / (plies[0].e2 * h ** 3)
+
+
+def buckling_crossply():
+    rows = []
+    for ratio, ref in ((3, 5.754), (10, 11.492), (20, 19.712), (30, 27.936), (40, 36.160)):
+        plies = _lam([0, 90, 90, 0], 0.25, float(ratio), 1.0, 0.6, 0.25)
+        rows.append(Row(f"E1/E2 = {ratio}: Ncr·a²/(E2·h³)", ref, _nd_buckling(plies), "", 0.05))
+    return Benchmark(
+        "buckling-crossply", "Uniaxial buckling of a simply supported [0/90/90/0] plate",
+        "published", f"{PHAN}, Tables 14-15 (classical plate theory column)", PHAN_URL,
+        "Square plate, G12/E2 = 0.6, ν12 = 0.25, five modulus ratios. NASA TN D-8044 "
+        "(Noor & Mathers, 1975) prints the same classical value, 36.1597, for "
+        "E1/E2 = 40.", rows)
+
+
+def buckling_angleply():
+    rows = []
+    table = {5: (32.220, 36.563), 30: (20.543, 55.350), 45: (21.709, 62.455)}
+    for theta, refs in table.items():
+        for n, ref in zip((2, 6), refs):
+            angles = [theta if i % 2 == 0 else -theta for i in range(n)]
+            plies = _lam(angles, 1.0 / n, 40.0, 1.0, 0.6, 0.25)
+            rows.append(Row(f"θ = {theta}°, {n} layers: Ncr·a²/(E2·h³)", ref,
+                            _nd_buckling(plies, reduced=True), "", 12.0, kind="below"))
+    return Benchmark(
+        "buckling-unsymmetric",
+        "Unsymmetric (antisymmetric angle-ply) laminates: the reduced-stiffness approximation",
+        "published", f"{PHAN}, Table 16 (classical plate theory row)", PHAN_URL,
+        "Square simply supported [θ/-θ/...] plates, E1/E2 = 40. These laminates couple "
+        "bending and stretching. PlyGate handles any unsymmetric laminate with the "
+        "reduced bending stiffness D - B·A⁻¹·B; the published values are the exact "
+        "solution. The check is that the approximation never exceeds the exact value.",
+        rows,
+        "The approximation is essentially exact for six layers and conservative by up "
+        "to 12% for two layers, where the coupling is strongest. PlyGate still marks "
+        "every unsymmetric laminate MARGINAL.")
+
+
+def buckling_shear():
+    table = {
+        0.2: {1.0: 26.28, 0.8: 21.43, 0.6: 17.33, 0.5: 15.36, 0.4: 13.77, 0.2: 11.55},
+        0.4: {1.0: 15.78, 0.8: 12.98, 0.6: 10.86, 0.5: 9.93, 0.4: 9.29, 0.2: 8.21},
+        1.0: {1.0: 9.31, 0.8: 7.68, 0.6: 6.91, 0.4: 6.22, 0.2: 5.49},
+        2.5: {1.0: 6.65, 0.8: 5.66, 0.6: 5.32, 0.4: 4.77, 0.2: 4.32},
+        5.0: {1.0: 5.74, 0.8: 4.94, 0.6: 4.78, 0.4: 4.27, 0.2: 3.90},
+    }
+    rows = []
+    for theta, row in table.items():
+        for bpar, ref in row.items():
+            d22, a, b = 1.0, 1.0, 1.0
+            d11 = (bpar * a / b) ** 4 * d22
+            d3 = math.sqrt(d11 * d22) / theta
+            D = np.array([[d11, d3 / 3, 0], [d3 / 3, d22, 0], [0, 0, d3 / 3]])
+            lam = bk.buckling_factor(D, a, b, nxy=1.0, terms=(24, 24))
+            ks = lam * b * b / (math.pi ** 2 * (d11 * d22 ** 3) ** 0.25)
+            rows.append(Row(f"Θ = {theta:g}, B = {bpar:g}: shear coefficient ks", ref, ks,
+                            "", 3.5))
+    return Benchmark(
+        "buckling-shear", "Shear buckling of simply supported orthotropic panels",
+        "published",
+        "Housner & Stein, 'Numerical Analysis and Parametric Studies of the Buckling of "
+        "Composite Orthotropic Compression and Shear Panels', NASA TN D-7996 (1975), Table 1",
+        "https://ntrs.nasa.gov/citations/19750025358",
+        "Shear buckling coefficient ks = Nxy·b²/(π²·(D11·D22³)^¼) over a grid of the "
+        "stiffness parameter Θ = sqrt(D11·D22)/(D12 + 2·D66) and the aspect parameter "
+        "B = (b/a)·(D11/D22)^¼. Θ = 1, B = 1 is the isotropic square plate.",
+        rows,
+        "The NASA values are finite-difference results quoted to three figures; the "
+        "isotropic square entry (9.31) sits 0.15% under the converged series value "
+        "(9.325). PlyGate's series converges from above, so where it falls below the "
+        "table the difference is the table's discretisation error.")
+
+
+# ---- NASA TP-3007: analysis and tests on the same plates ----------------------------------
+NEMETH = ("Nemeth, 'Buckling and Postbuckling Behavior of Compression-Loaded Isotropic and "
+          "Laminated-Composite Square Plates With Central Circular Cutouts', NASA TP-3007 "
+          "(1990)")
+NEMETH_URL = "https://ntrs.nasa.gov/citations/19900016761"
+NEMETH_CASES = [   # layup, nominal thickness (in), NASA analysis (lb), test (lb), specimen
+    ("[0_10]s", 0.1100, 9272, 9256, "B1"),
+    ("[90_10]s", 0.1100, 2473, 2292, "C1"),
+    ("[(0/90)5]s", 0.1100, 6544, 6950, "D1"),
+    ("[(±30)6]s", 0.1176, 9898, 10105, "E1"),
+    ("[(±45)6]s", 0.1300, 10962, 9651, "F1"),
+    ("[(±60)6]s", 0.1176, 5944, 5790, "G1"),
+]
+
+
+def _nemeth_load(layup, thickness_in, edges="clamped_x_ends"):
+    angles = parse_layup(layup)
+    t = thickness_in * INCH / len(angles)
+    plies = [clt.Ply(a, t, 18.5e6 * PSI, 1.6e6 * PSI, 0.832e6 * PSI, 0.35) for a in angles]
+    D = clt.abd(plies)[2]
+    side = 9.5 * INCH
+    return bk.buckling_factor(D, side, side, nx=-1.0, edges=edges, terms=(16, 16)) * side / LBF
+
+
+def nemeth_analysis():
+    rows = [Row(f"{layup}: buckling load", ana, _nemeth_load(layup, h), "lb", 1.0)
+            for layup, h, ana, _, _ in NEMETH_CASES]
+    return Benchmark(
+        "nasa-tp3007-analysis", "NASA buckling analysis of six AS4/3502 laminates",
+        "published", f"{NEMETH}, Table 8", NEMETH_URL,
+        "9.5 in square plates, loaded edges clamped, unloaded edges simply supported, "
+        "uniaxial compression (E1 18.5 Msi, E2 1.6 Msi, G12 0.832 Msi, ν12 0.35). "
+        "NASA's own buckling-program predictions for the plates it then tested.",
+        rows,
+        "PlyGate is 0.3 to 0.5% under NASA's figures for the three angle-ply laminates "
+        "because it keeps the bend-twist stiffnesses D16 and D26; with those set to "
+        "zero the two analyses agree to 4 figures.")
+
+
+def nemeth_tests():
+    rows = [Row(f"{layup} (specimen {spec}): buckling load", test, _nemeth_load(layup, h),
+                "lb", 15.0,
+                note="test value estimated from out-of-plane displacements" if spec == "F1" else "")
+            for layup, h, _, test, spec in NEMETH_CASES]
+    rows += [Row(f"{layup}: with all edges simply supported instead", test,
+                 _nemeth_load(layup, h, edges="simply_supported"), "lb", None, kind="info",
+                 note="the default edge assumption, shown to make its conservatism visible")
+             for layup, h, _, test, spec in NEMETH_CASES]
+    return Benchmark(
+        "nasa-tp3007-tests", "Measured buckling loads of six AS4/3502 plates (NASA Langley)",
+        "measured", f"{NEMETH}, Tables 2-7 (plates without cutouts)", NEMETH_URL,
+        "The same plates, tested in compression with clamped loaded ends and "
+        "knife-edge side supports. One specimen per laminate.",
+        rows,
+        "Predicted minus measured ranges from -6% to +13%; NASA attributes its own "
+        "similar differences to imperfect clamping and knife-edge supports. The "
+        "second group of rows shows the same panels with PlyGate's default "
+        "simply-supported edges: 11 to 69% below the test, which is the price of "
+        "not knowing the real edge restraint.")
+
+
+# ---- measured: laminate stiffness ----------------------------------------------------------
+def garber_moduli():
+    mat = dict(e1=129.4e9, e2=10.85e9, g12=5.65e9, nu12=0.3118)
+    cases = [("[45/0/-45/90]s", 48.97, 51.36), ("[45/90/-45/0]s", 52.05, 51.36),
+             ("[0/90]2s", 72.45, 70.54), ("[±45]2s", 19.88, 19.61),
+             ("[0/45/0/-45]s", 76.25, 75.29), ("[0_2/45/0_2/-45/0_2]s", 105.4, 102.8)]
+    rows = []
+    for layup, measured, analysis in cases:
+        ex = _ex(_lam(layup, 0.14e-3, **mat)) / 1e9
+        rows.append(Row(f"{layup}: Ex, measured", measured, ex, "GPa", 6.0))
+    for layup, measured, analysis in cases:
+        ex = _ex(_lam(layup, 0.14e-3, **mat)) / 1e9
+        rows.append(Row(f"{layup}: Ex, the report's own laminate analysis", analysis, ex,
+                        "GPa", 0.1))
+    return Benchmark(
+        "nasa-cr3592-moduli", "Measured tensile modulus of six T300/5208 laminates",
+        "measured",
+        "Garber, 'Tensile Stress-Strain Behavior of Graphite/Epoxy Laminates', NASA "
+        "CR-3592 (1982), Table V",
+        "https://ntrs.nasa.gov/citations/19820022692",
+        "Room-temperature tension coupons, four replicates per laminate. Lamina "
+        "constants measured on the same lot (E1 129.4 GPa, E2 10.85 GPa, G12 5.65 GPa, "
+        "ν12 0.3118).", rows,
+        "Predicted minus measured: -2.5% to +4.9%. PlyGate also reproduces the "
+        "report's own laminate-analysis column.")
+
+
+NCAMP = ("NCAMP NCP-RP-2009-028 Rev B (2019), Hexcel 8552 IM7 unidirectional prepreg "
+         "statistical analysis report (approved for public release)")
+NCAMP_URL = ("https://www.wichita.edu/industry_and_defense/NIAR/Documents/"
+             "NCP-RP-2009-028-Rev-B-HEXCEL-8552-IM7-Uni-SAR-4-16-2019.pdf")
+NCAMP_T = 0.0072 * INCH
+NCAMP_LAM = {"quasi-isotropic (25/50/25)": ("[45/0/-45/90]2s", "[45/0/-45/90]2s"),
+             "soft (10/80/10)": ("[45/-45/0/45/-45/90/45/-45/45/-45]s",) * 2,
+             "hard (50/40/10)": ("[0/45/0/90/0/-45/0/45/0/-45]s",
+                                 "[45/0/90/0/-45/0/45/0/-45/0]s")}
+
+
+def ncamp_moduli():
+    tension = dict(e1=22.99 * MSI, e2=1.30 * MSI, g12=0.68 * MSI, nu12=0.316)
+    compression = dict(tension, e1=20.04 * MSI)
+    measured = {"quasi-isotropic (25/50/25)": (8.39, 7.86), "soft (10/80/10)": (5.22, 4.90),
+                "hard (50/40/10)": (13.15, 11.90)}
+    rows = []
+    for name, (lay_t, lay_c) in NCAMP_LAM.items():
+        mt, mc = measured[name]
+        rows.append(Row(f"{name}: tension modulus", mt * MSI / 1e9,
+                        _ex(_lam(lay_t, NCAMP_T, **tension)) / 1e9, "GPa", 6.0))
+        rows.append(Row(f"{name}: compression modulus (with E1 in compression)",
+                        mc * MSI / 1e9, _ex(_lam(lay_c, NCAMP_T, **compression)) / 1e9,
+                        "GPa", 6.0))
+    return Benchmark(
+        "ncamp-im7-8552-moduli", "Measured modulus of three IM7/8552 laminates (NCAMP)",
+        "measured", f"{NCAMP}; laminate definitions from NCAMP CAM-RP-2009-015 Rev A", NCAMP_URL,
+        "Unnotched tension (ASTM D3039) and compression (ASTM D6641) coupons, room "
+        "temperature dry, multi-batch means. Lamina constants from the same program.",
+        rows,
+        "Fiber-direction modulus is about 13% lower in compression than in tension "
+        "for this material (20.04 against 22.99 Msi). Thin-laminate theory takes one "
+        "value, so a compression-critical screen should use the compression modulus.")
+
+
+# ---- measured: strength -----------------------------------------------------------------
+def strength_onset():
+    rows = []
+
+    def add(label, plies, strengths, measured_mpa, compression=False):
+        res = _first_failure(plies, strengths, [-1.0 if compression else 1.0, 0, 0])
+        onset, fiber = res["tsai_wu"] / 1e6, res["fiber"] / 1e6
+        if compression:
+            rows.append(Row(f"{label}: first-ply failure (Tsai-Wu) vs measured strength",
+                            measured_mpa, onset, "MPa", None, kind="info"))
+        else:
+            rows.append(Row(f"{label}: first-ply failure (Tsai-Wu) vs measured ultimate",
+                            measured_mpa, onset, "MPa", None, kind="below"))
+            rows.append(Row(f"{label}: first fiber failure vs measured ultimate",
+                            measured_mpa, fiber, "MPa", None, kind="info"))
+
+    ncamp = dict(e1=22.99 * MSI, e2=1.30 * MSI, g12=0.68 * MSI, nu12=0.316)
+    s_ncamp = fl.Strengths(362.69 * KSI, 248.94 * KSI, 9.29 * KSI, 41.44 * KSI, 13.22 * KSI)
+    ult_t = {"quasi-isotropic (25/50/25)": 104.69, "soft (10/80/10)": 67.01,
+             "hard (50/40/10)": 175.63}
+    ult_c = {"quasi-isotropic (25/50/25)": 87.05, "soft (10/80/10)": 66.44,
+             "hard (50/40/10)": 120.84}
+    for name, (lay_t, lay_c) in NCAMP_LAM.items():
+        add(f"IM7/8552 {name}, tension", _lam(lay_t, NCAMP_T, **ncamp), s_ncamp,
+            ult_t[name] * KSI / 1e6)
+    for name, (lay_t, lay_c) in NCAMP_LAM.items():
+        add(f"IM7/8552 {name}, compression", _lam(lay_c, NCAMP_T, **ncamp), s_ncamp,
+            ult_c[name] * KSI / 1e6, compression=True)
+
+    cam = dict(e1=171.42e9, e2=9.08e9, g12=5.29e9, nu12=0.32)
+    add("IM7/8552 [90/0/±45]3s (Camanho et al.), tension",
+        _lam("[90/0/45/-45]3s", 0.131e-3, **cam),
+        fl.Strengths(2326.2e6, 1200.1e6, 62.3e6, 199.8e6, 92.3e6), 845.1)
+
+    as4 = dict(e1=153.7e9, e2=11.0e9, g12=6.9e9, nu12=0.32)
+    s_as4 = fl.Strengths(2171.0e6, 2013.0e6, 67.0e6, 206.8e6, 110.3e6)
+    for layup, ult in (("[0/45/-45/90]s", 765.0), ("[0/45/-45]s", 883.0),
+                       ("[90/0/90/0]s", 1126.0), ("[90/30/-30]s", 966.0)):
+        add(f"AS4/3501-6 {layup} (FAA AR-95/109), tension", _lam(layup, 0.13e-3, **as4),
+            s_as4, ult)
+    return Benchmark(
+        "strength-vs-tests", "First-ply failure against measured laminate strength",
+        "measured",
+        f"{NCAMP}; Camanho, Maimi & Davila, NASA NTRS 20070035071; Sun, Quinn & Tao, "
+        "DOT/FAA/AR-95/109 (1996), Table 10",
+        NCAMP_URL,
+        "Eleven unnotched coupon results from three public programs, each analysed "
+        "with the mean lamina strengths published by the same program. No factor of "
+        "safety and no knockdown: this is the raw comparison.",
+        rows,
+        "Tension: first-ply failure is the onset of matrix cracking and falls at 39 "
+        "to 65% of the measured ultimate, while the first-fiber-failure estimate "
+        "overshoots it by 3 to 30%. The measured strength lies between the two in "
+        "all eight cases. Compression: first-ply failure EXCEEDED the measured "
+        "strength of two of the three NCAMP laminates (by 8% and 7%), so with mean "
+        "lamina strengths the screen is not conservative in compression. Use design "
+        "strain cutoffs or a strength_knockdown approved by your stress group; do "
+        "not read a first-ply margin as a strength prediction.")
+
+
+# ---- limits of the theory ----------------------------------------------------------------
+def buckling_thickness_limit():
+    plies = _lam([0, 90, 90, 0], 0.25, 40.0, 1.0, 0.6, 0.25)
+    thin = _nd_buckling(plies)
+    rows = [Row(f"span/thickness = {ratio}: shear-deformable buckling load", ref, thin, "",
+                None, kind="info")
+            for ratio, ref in ((100, 35.955), (50, 35.356), (20, 31.707), (10, 23.453),
+                               (5, 11.575))]
+    rows.append(Row("span/thickness = 10: 3-D elasticity (Noor)", 22.8807, thin, "", None,
+                    kind="info"))
+    return Benchmark(
+        "buckling-thickness-limit", "How thick is too thick for thin-plate buckling",
+        "limit", f"{PHAN}, Tables 14-15 (first-order shear deformation and 3-D columns)",
+        PHAN_URL,
+        "The [0/90/90/0] plate again (E1/E2 = 40). Thin-plate theory gives 36.16 at "
+        "every thickness; the reference values include transverse shear. The "
+        "deviation column is the amount by which thin-plate theory over-predicts.",
+        rows,
+        "This is the basis of the envelope: at span/thickness of 50 or more PlyGate "
+        "trusts thin-plate buckling (over-prediction about 2%); between 20 and 50 "
+        "it reports MARGINAL (up to 14%); below 20 it does not evaluate buckling.")
+
+
+def bending_thickness_limit():
+    mat = dict(e1=25.0, e2=1.0, g12=0.5, nu12=0.25)
+    plies = _lam([0, 90, 90, 0], 0.25, **mat)
+    a = 100.0
+    q = clt.reduced_stiffness(**mat)
+    w, kx, ky, _ = _navier(plies, a, a, 1.0)
+    wbar = 100.0 * w / a ** 4
+    sx = (q[0, 0] * kx + q[0, 1] * ky) * 0.5 / a ** 2
+    rows = []
+    for ratio, w3d, s3d in ((100, 0.4347, 0.539), (50, 0.4446, 0.539), (20, 0.5128, 0.543),
+                            (10, 0.7370, 0.559), (4, 1.9367, 0.720)):
+        rows.append(Row(f"span/thickness = {ratio}: centre deflection (3-D elasticity)",
+                        w3d, wbar, "", None, kind="info"))
+        rows.append(Row(f"span/thickness = {ratio}: surface stress σx (3-D elasticity)",
+                        s3d, sx, "", None, kind="info"))
+    return Benchmark(
+        "bending-thickness-limit", "How thick is too thick for thin-laminate stresses",
+        "limit",
+        f"{PHAN}, Tables 1-2 (3-D elasticity values of Pagano & Hatfield)", PHAN_URL,
+        "[0/90/90/0] square plate under sinusoidal pressure (E1/E2 = 25). Thin-plate "
+        "values against the exact three-dimensional solution.",
+        rows,
+        "In-plane stress, which is what the strength check uses, is within 1% down "
+        "to span/thickness 20 and 4% at 10. Deflection is far more sensitive: 16% low "
+        "at 20 and 41% low at 10. Later papers quote slightly different 3-D "
+        "deflections for this case (0.743 and 0.517 at ratios 10 and 20).")
+
+
+ALL = [kaw_abd, kaw_response, kaw_failure, nafems_strength, navier_bending, ansys_vm82,
+       nafems_strip, buckling_crossply, buckling_angleply, buckling_shear,
+       nemeth_analysis, nemeth_tests, garber_moduli, ncamp_moduli, strength_onset,
+       buckling_thickness_limit, bending_thickness_limit]

@@ -1,11 +1,12 @@
-# Demo (d): the experiment-005 success case -> expected PASS with the ~0.19 mm
-# gap screening report. Identical laminate to demo (c) — k=1000 bond, STOCK bending —
-# but with the learned-transient -> quasi-static L-BFGS hybrid: from the 2 s
-# learned snapshot the polish reaches an exact fp32 fixed point (gap 0.19 mm,
-# elastic energy exactly constant, static residual at the fp32 floor) at 0.25x
-# the learned-only wall-clock. Same physics as (c); the solver semantics make
-# the difference. (Learned rollouts are host-path nondeterministic, so the gap
-# carries ~2x run-to-run spread — honest numbers, not forced ones.)
+# Drape demo (d): the experiment-005 result -> expected PASS.
+#
+# Identical laminate to demo (c) (k=1000 bond, stock bending), with the
+# learned-transient -> quasi-static L-BFGS hybrid.  From the 2 s learned
+# snapshot the polish drives the static residual to the float32 floor; the
+# report then perturbs the settled state (the stability probe) and checks that
+# it returns.  Same physics as (c): the solver setting makes the difference.
+# (GPU rollouts of the learned solver are not bit-reproducible, so the settled
+# gap carries about 2x run-to-run spread on GPU; CPU runs are deterministic.)
 name: hybrid-rescue
 laminate:
   plies: 2

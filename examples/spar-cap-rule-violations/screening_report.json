@@ -1,0 +1,358 @@
+{
+  "schema_version": "2.0",
+  "report_type": "plygate.screening_report",
+  "kind": "design_screen",
+  "disclaimer": "PlyGate is a preview-grade pre-screen that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. This screening report is NEVER FAA certification evidence.",
+  "config_name": "spar-cap-rule-violations",
+  "provenance": {
+    "run_id": "5742ae76bf414d93b2e8940f1bf58eb1",
+    "created_utc": "2026-12-14T00:25:50Z",
+    "plygate_version": "0.2.0",
+    "git_commit": "b72619308ece-dirty",
+    "python": "3.13.18",
+    "platform": "Darwin arm64",
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "PyYAML": "6.0.4"
+    },
+    "config_file": "spar-cap-rule-violations.yaml",
+    "config_sha256": "a308682b2aa9d276d987f0da6cad4fb282785eebbb8b86b43232810dd03d0e2a"
+  },
+  "config": {
+    "name": "spar-cap-rule-violations",
+    "layup": "[45/-45/0_3]s",
+    "stacking_sequence_deg": [
+      45.0,
+      -45.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      -45.0,
+      45.0
+    ],
+    "ply_thickness_mm": [
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829
+    ],
+    "ply_material": [
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552"
+    ],
+    "materials": {
+      "IM7/8552": {
+        "name": "IM7/8552",
+        "e1_gpa": 158.5,
+        "e2_gpa": 8.96,
+        "g12_gpa": 4.69,
+        "nu12": 0.316,
+        "ply_thickness_mm": 0.1829,
+        "xt_mpa": 2501.0,
+        "xc_mpa": 1716.0,
+        "yt_mpa": 64.1,
+        "yc_mpa": 285.7,
+        "s12_mpa": 91.1,
+        "density_kg_m3": 0.0,
+        "description": "Hexcel IM7/8552 unidirectional tape, NCAMP qualification data, room temperature dry",
+        "source": "NCAMP NCP-RP-2009-028 Rev B (2019), Hexcel 8552 IM7 Unidirectional Prepreg statistical analysis report, Table 3-1 and Section 4 (approved for public release). https://www.wichita.edu/industry_and_defense/NIAR/Documents/NCP-RP-2009-028-Rev-B-HEXCEL-8552-IM7-Uni-SAR-4-16-2019.pdf",
+        "basis": "RTD (70 F) MEAN values, normalized to 0.0072 in ply thickness. Not B-basis: the same report gives B-basis values for most properties."
+      }
+    },
+    "panel_mm": {
+      "a": 500.0,
+      "b": 150.0,
+      "edges": "simply_supported"
+    },
+    "loads": [
+      {
+        "name": "LC1 axial tension",
+        "type": "limit",
+        "nx": 400.0,
+        "ny": 0.0,
+        "nxy": 0.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0
+      }
+    ],
+    "criteria": {
+      "failure": "tsai_wu",
+      "factor_of_safety": 1.5,
+      "buckling_factor_of_safety": 1.5,
+      "strength_knockdown": 1.0,
+      "marginal_margin": 0.1,
+      "matrix_failure": "fail",
+      "design_strain_microstrain": null
+    },
+    "rules": {
+      "symmetric": "marginal",
+      "balanced": "marginal",
+      "ten_percent": "marginal",
+      "max_contiguous": "marginal",
+      "max_percent": "info",
+      "outer_plies_45": "info",
+      "angle_step": "off",
+      "min_percent": 10.0,
+      "max_percent_limit": 60.0,
+      "max_contiguous_plies": 4,
+      "max_angle_step_deg": 45.0
+    },
+    "notes": ""
+  },
+  "laminate": {
+    "ply_count": 10,
+    "thickness_mm": 1.829,
+    "stacking_sequence": "45/-45/0_6/-45/45",
+    "percent_by_angle": {
+      "-45": 20.0,
+      "0": 60.0,
+      "45": 20.0
+    },
+    "areal_mass_kg_m2": null,
+    "engineering_constants": {
+      "Ex_gpa": 102.8857,
+      "Ey_gpa": 22.106,
+      "Gxy_gpa": 19.0856,
+      "nuxy": 0.6983,
+      "Ex_flexural_gpa": 47.8779,
+      "Ey_flexural_gpa": 25.8637
+    },
+    "A_N_per_mm": [
+      [
+        210200.432,
+        31537.469,
+        -0.0
+      ],
+      [
+        31537.469,
+        45163.627,
+        -0.0
+      ],
+      [
+        -0.0,
+        -0.0,
+        34907.523
+      ]
+    ],
+    "B_N": [
+      [
+        -0.0,
+        -0.0,
+        0.0
+      ],
+      [
+        -0.0,
+        -0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        -0.0
+      ]
+    ],
+    "D_N_mm": [
+      [
+        36828.963,
+        15837.988,
+        3680.586
+      ],
+      [
+        15837.988,
+        20266.326,
+        3680.586
+      ],
+      [
+        3680.586,
+        3680.586,
+        16777.459
+      ]
+    ]
+  },
+  "envelope": {
+    "status": "ok",
+    "findings": []
+  },
+  "checks": {
+    "design_rules": {
+      "status": "marginal",
+      "rules": [
+        {
+          "id": "symmetric",
+          "status": "pass",
+          "message": "symmetric about the midplane",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 1",
+          "data": {
+            "b_coupling_ratio": 3.785060678898588e-17
+          }
+        },
+        {
+          "id": "balanced",
+          "status": "pass",
+          "message": "balanced: every +\u03b8 ply has a -\u03b8 partner",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 2",
+          "data": {
+            "a16_over_a11": -1.7722562513166125e-17,
+            "a26_over_a22": -1.0310537880679903e-16
+          }
+        },
+        {
+          "id": "ten_percent",
+          "status": "marginal",
+          "message": "fewer than 10% of plies in: 90\u00b0: 0.0% \u2014 the laminate has little fiber-dominated strength in that direction and relies on the matrix for secondary and unplanned loads",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(2) and A-18; Bailie et al. Guideline 4",
+          "data": {
+            "percent_by_direction": {
+              "0": 60.0,
+              "45": 20.000000000000004,
+              "-45": 20.000000000000004,
+              "90": 0.0
+            },
+            "min_percent": 10.0
+          }
+        },
+        {
+          "id": "max_contiguous",
+          "status": "marginal",
+          "message": "6 adjacent plies at 0\u00b0 (limit 4): thick blocks of one orientation raise interlaminar stresses and promote matrix cracking and edge splitting",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(3) and A-21; Bailie et al. Guideline 13",
+          "data": {
+            "longest_run": 6,
+            "angle_deg": 0.0,
+            "limit": 4
+          }
+        },
+        {
+          "id": "max_percent",
+          "status": "pass",
+          "message": "no more than 60% of plies in any one direction (largest: 60.0% at 0\u00b0)",
+          "source": "Bailie et al. Guideline 17",
+          "data": {
+            "largest_share_percent": 60.0,
+            "angle_deg": 0.0,
+            "limit": 60.0
+          }
+        },
+        {
+          "id": "outer_plies_45",
+          "status": "pass",
+          "message": "\u00b145 plies on both outer surfaces",
+          "source": "MIL-HDBK-17-3F A-24; Bailie et al. Guideline 7",
+          "data": {
+            "bottom_deg": 45.0,
+            "top_deg": 45.0
+          }
+        }
+      ]
+    },
+    "strength": {
+      "status": "pass",
+      "criterion": "tsai_wu",
+      "strength_knockdown": 1.0,
+      "matrix_failure": "fail",
+      "load_cases": [
+        {
+          "name": "LC1 axial tension",
+          "type": "limit",
+          "status": "pass",
+          "factor_of_safety": 1.5,
+          "strength_ratio": 4.8334,
+          "margin_of_safety": 2.2223,
+          "fiber_strength_ratio": 7.4746,
+          "fiber_margin_of_safety": 3.983,
+          "critical": {
+            "ply": 9,
+            "angle_deg": -45.0,
+            "location": "bottom",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "matrix",
+            "stress_12_mpa": [
+              52.026,
+              3.802,
+              16.931
+            ],
+            "strain_12_microstrain": [
+              320.7,
+              320.7,
+              3610.0
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 4.8334,
+            "max_stress": 5.3807,
+            "max_strain": 5.3807,
+            "tsai_hill": 5.0991,
+            "hashin": 5.1259
+          },
+          "midplane_strain_microstrain": [
+            2125.65,
+            -1484.33,
+            0.0
+          ],
+          "curvature_per_m": [
+            0.0,
+            -0.0,
+            -0.0
+          ]
+        }
+      ]
+    },
+    "buckling": {
+      "span_to_thickness": 82.01,
+      "edges": "simply_supported",
+      "edges_description": "all four edges simply supported",
+      "method": "Rayleigh-Ritz, classical plate theory",
+      "bend_twist_parameters": {
+        "gamma": 0.116,
+        "delta": 0.1564
+      },
+      "status": "pass",
+      "load_cases": [
+        {
+          "name": "LC1 axial tension",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "status": "pass",
+          "load_factor": null,
+          "margin_of_safety": null,
+          "note": "no compressive or shear in-plane load: cannot buckle"
+        }
+      ]
+    }
+  },
+  "not_covered": [
+    "notches, holes and bolted joints (bearing, bypass, open-hole strength)",
+    "impact damage and damage tolerance (compression after impact)",
+    "environment and statistical basis, beyond the single strength_knockdown factor",
+    "ply drops, tapers and free-edge interlaminar stresses",
+    "curved panels, stiffener interaction and postbuckling",
+    "transverse shear and through-thickness stresses",
+    "fatigue, creep and manufacturing defects",
+    "progressive failure after the first ply fails"
+  ],
+  "verdict": "MARGINAL",
+  "reasons": [
+    "design rule 'ten_percent': fewer than 10% of plies in: 90\u00b0: 0.0% \u2014 the laminate has little fiber-dominated strength in that direction and relies on the matrix for secondary and unplanned loads",
+    "design rule 'max_contiguous': 6 adjacent plies at 0\u00b0 (limit 4): thick blocks of one orientation raise interlaminar stresses and promote matrix cracking and edge splitting"
+  ],
+  "exit_code": 2
+}

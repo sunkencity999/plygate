@@ -1,0 +1,106 @@
+<header class="pagehead"><div class="wrap">
+  <h1>Evidence</h1>
+  <p>What PlyGate has been checked against, how close it came, and where it stops being right. Every number on this page is produced by <code>plygate validate</code> on your own machine.</p>
+</div></header>
+
+<main><div class="wrap">
+
+<section id="summary">
+  <h2>The short version</h2>
+  <p class="lede">The design screen reproduces published laminate-analysis results to four figures, matches NASA's own buckling analysis within 0.5%, and lands within 5% of measured laminate stiffness and within 13% of measured buckling loads. Its strength check is a first-ply-failure check, which is not a strength prediction; the data below shows by how much.</p>
+  {{TILES}}
+  <pre class="code"><span class="c"># reproduce everything on this page</span>
+plygate validate                 <span class="c"># every value, published vs computed</span>
+plygate validate --summary       <span class="c"># one line per benchmark</span>
+python -m pytest                 <span class="c"># the same benchmarks run as tests on every commit</span></pre>
+  <div class="note"><p><strong>How to read a row.</strong> "Published" is the number printed in the cited document. "PlyGate" is what this release computes for the same case. A row counts as within tolerance only against the tolerance stated beside it. Rows marked <em>info</em> are comparisons where agreement is not expected, such as thin-plate theory against a three-dimensional solution for a thick plate. They are shown so you can see the size of the gap.</p></div>
+</section>
+
+<section id="buckling">
+  <h2>Buckling against NASA plate tests</h2>
+  <p class="lede">NASA Langley compressed six AS4/3502 laminates to buckling and published both the measured loads and its own analysis (TP-3007). PlyGate reproduces the analysis and can be compared with the tests directly.</p>
+  {{CHART_BUCKLING}}
+  <p>Against NASA's analysis of the same plates PlyGate differs by 0.0 to 0.5%. Against the tests, the difference runs from −6% to +13%. NASA reports the same spread for its own analysis and attributes it to supports that are not ideally clamped or simply supported. The +13% case is the one where the test value was estimated from displacement readings.</p>
+  <div class="caution"><p><strong>Edge conditions dominate.</strong> These comparisons use the edge conditions of the test (loaded ends clamped). With PlyGate's default of four simply supported edges, the same panels come out 11 to 69% below the measured loads. That default is the conservative one, and it is the right default for a screen, but a panel that fails buckling by a small margin with simply supported edges may well pass with its real restraint. The report states which edges were assumed. See <a href="#nasa-tp3007-tests">the full table</a>.</p></div>
+</section>
+
+<section id="stiffness">
+  <h2>Stiffness against measured laminates</h2>
+  <p class="lede">Laminate modulus is what classical laminate theory predicts best. Twelve laminates from a NASA contractor report and the NCAMP IM7/8552 qualification program.</p>
+  {{CHART_STIFFNESS}}
+  <p>The largest difference is +4.9%. The IM7/8552 compression rows use the fiber modulus measured in compression, which for this material is 13% lower than in tension. Tables: <a href="#nasa-cr3592-moduli">T300/5208</a>, <a href="#ncamp-im7-8552-moduli">IM7/8552</a>.</p>
+</section>
+
+<section id="strength">
+  <h2>Strength: what a first-ply margin does and does not tell you</h2>
+  <p class="lede">The screen checks first-ply failure: the load at which the first ply reaches its strength, with no credit for load carried after that. Eleven unnotched coupon results from three public programs show how that relates to measured strength.</p>
+  {{CHART_STRENGTH}}
+  <p>In tension, first-ply failure is usually matrix cracking in the 90° plies and falls at 39 to 65% of the measured ultimate. The first fiber failure in the same linear analysis overshoots the measured value by 3 to 30%. The real strength sat between the two in all eight cases. PlyGate reports both margins for every load case for that reason.</p>
+  <div class="caution"><p><strong>Compression is not conservative with mean strengths.</strong> For two of the three NCAMP IM7/8552 laminates, first-ply failure in compression came out 7% and 8% <em>above</em> the measured laminate strength. A screen run on mean lamina strengths with no knockdown can therefore pass a compression case that a coupon would fail. Use the design strain cutoffs or the <code>strength_knockdown</code> your stress group has approved. PlyGate prints a caution on any fiber-compression case with a thin margin and no knockdown. Full numbers: <a href="#strength-vs-tests">strength table</a>.</p></div>
+</section>
+
+<section id="limits">
+  <h2>Where the theory stops</h2>
+  <p class="lede">The design screen is thin-laminate theory. It ignores transverse shear, so it is optimistic for thick panels. The envelope thresholds come from published shear-deformable solutions.</p>
+  {{CHART_THICKNESS}}
+  <p>At a span-to-thickness ratio of 50 or more, PlyGate reports buckling margins normally. Between 20 and 50 it reports them and marks the result MARGINAL. Below 20 it declines to give a buckling margin. In-plane stress, which the strength check uses, is far less sensitive: within 1% of the three-dimensional solution down to a ratio of 20. Tables: <a href="#buckling-thickness-limit">buckling</a>, <a href="#bending-thickness-limit">stress and deflection</a>.</p>
+</section>
+
+<section id="benchmarks" class="wide">
+  <h2>Every benchmark, every value</h2>
+  <p class="lede">{{N_VALUES}} values in {{N_BENCH}} benchmarks. Open any one for its setup, source and the full comparison. The same data is in <a href="assets/validation_results.json">validation_results.json</a>.</p>
+  {{BENCHMARKS}}
+</section>
+
+<section id="drape">
+  <h2>Drape preview: what backs it</h2>
+  <p class="lede">The drape preview is a different kind of tool: a learned physics solver, checked against its own measured operating range. It has no comparison with physical forming trials or validated FEA yet, and this page does not claim one.</p>
+  <p>What exists is the research series the preview is built on (<a href="https://github.com/sunkencity999/nedo-experiments">nedo-experiments</a>, six experiments), which measured where the solver is reliable and where it is not:</p>
+  <div class="figrow">
+    <figure><img src="assets/research/002_cliff_plot.png" loading="lazy" alt="Three panels showing the learned solver's residual reduction and final residual against fiber anisotropy ratio, compared with a classical method">
+      <figcaption><strong>Experiment 002.</strong> The learned solver beats a classical method at low fiber anisotropy and loses its advantage by about 50:1 to 100:1. This is the basis of the anisotropy limit in the envelope guard.</figcaption></figure>
+    <figure><img src="assets/research/005_money_convergence.png" loading="lazy" alt="Three panels showing residual, velocity and interlayer gap against wall-clock time for five solver strategies">
+      <figcaption><strong>Experiment 005.</strong> On a stiffly bonded laminate the learned solver alone lets the interlayer gap grow without limit (red), while handing over to a quasi-static polish holds it at 0.19 mm. This is why the polish is the default and why <code>polish: none</code> verdicts are labelled.</figcaption></figure>
+  </div>
+  <h3>The committed examples, as run for this release</h3>
+  {{DRAPE_TABLE}}
+  <p class="small">Run on an Apple M4 Max CPU for v{{VERSION}}. CPU runs are deterministic: two runs of the same config give identical numbers. On an NVIDIA GPU the learned rollout is not bit-reproducible, and the research series measured about a 2x run-to-run spread in peak gap. The GPU path was not re-run for this release.</p>
+  <h3>What the stability probe adds</h3>
+  <p>In the passing examples the polish has nothing left to do once the hold begins, so the state is frozen and the "constant energy" and "no gap growth" checks pass by construction. Version 0.2 adds a probe: it displaces every free vertex by a small random amount (0.5 mm RMS on the validated scene), lets the polish run, and checks that the laminate returns to the same residual and gap. A state that only looks settled because the solver stalled does not survive that. The probe can lower a verdict to MARGINAL and never raises one. Its thresholds have been characterized on the validated scene on CPU only.</p>
+</section>
+
+<section id="not-shown">
+  <h2>What has not been shown</h2>
+  <div class="limits">
+    <h3>Open items, stated plainly</h3>
+    <ul>
+      <li><strong>No comparison with your validated FEA.</strong> Everything above is public data. Whether the screen catches the layups <em>your</em> analysts reject is a question only your own past results can answer. The next section is how to answer it.</li>
+      <li><strong>No hot/wet, no notches, no damage.</strong> All measured comparisons are unnotched coupons at room temperature, dry. Open-hole, bearing, compression-after-impact and environmental effects are outside the screen.</li>
+      <li><strong>Mechanics defaults need your stress group's review.</strong> The factor of safety, the choice of Tsai-Wu, treating matrix cracking as FAIL, the 10% rule and the thickness thresholds are defaults chosen from public handbooks. They are settings, and the people who own your analysis methods should set them.</li>
+      <li><strong>The drape preview has no physical validation</strong>, and its v{{VERSION}} changes were exercised on CPU only. Native Windows is untested.</li>
+      <li><strong>One measured specimen per laminate</strong> in the NASA buckling series, and the public strength data are means, not basis values.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="retrospective">
+  <h2>Measure it on your own layups</h2>
+  <p class="lede">The evidence that matters for a certification program is how the screen would have done on layups whose outcome you already know. PlyGate has that study built in.</p>
+  <div class="grid3 steps">
+    <div class="step"><span class="num">1</span><h3>Collect past candidates</h3><p>Take layups that went through validated analysis or test, including the ones that were rejected. Twenty to fifty is enough to start.</p></div>
+    <div class="step"><span class="num">2</span><h3>Record what happened</h3><p>Write one config per layup and add the known result and where it came from.</p></div>
+    <div class="step"><span class="num">3</span><h3>Run the batch</h3><p>One command screens them all and tallies failures caught, failures missed and false alarms.</p></div>
+  </div>
+  <pre class="code"><span class="c"># in each config: what validated analysis or test concluded</span>
+known_outcome:
+  verdict: FAIL                       <span class="c"># PASS or FAIL</span>
+  source: "stress report SR-0412, panel buckling at 0.8 limit load"
+
+<span class="c"># then</span>
+plygate batch past-layups/ --out retrospective/
+<span class="c">#   ...</span>
+<span class="c">#   against 32 known outcomes: 9 caught, 1 missed, 2 false alarm, 17 correct pass, 3 flagged</span></pre>
+  <p>The numbers in that last line are an illustration of the format, not a result. <strong>Caught</strong> is analysis time the screen would have saved. <strong>Missed</strong> is a known failure the screen passed: each one tells you a failure mode the screen does not cover or a setting that is too loose. <strong>False alarm</strong> is a good layup the screen would have stopped: each one argues for loosening a setting, or for treating that check as MARGINAL instead of FAIL. The summary is written to <code>batch_summary.html</code>, <code>.csv</code> and <code>.json</code>.</p>
+</section>
+
+</div></main>

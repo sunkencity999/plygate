@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlyGate tutorial: your first screen in ten minutes</title>
+<meta name="description" content="Install PlyGate, write a config from a material datasheet, run the screen, read the report and act on each verdict.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="topnav"><div class="wrap">
+  <a class="brand" href="index.html">PlyGate</a>
+  <nav aria-label="Site"><a href="index.html">Overview</a><a href="playground.html">Try it</a><a href="tutorial.html" aria-current="page">Tutorial</a><a href="evidence.html">Evidence</a><a href="reference.html">Reference</a></nav>
+  <span class="ver">v0.2.0</span>
+</div></div>
+<header class="pagehead"><div class="wrap">
+  <h1>Your first screen in ten minutes</h1>
+  <p>Install PlyGate, run a shipped example, read the report, then screen a layup of your own from a material datasheet. No GPU and no simulation background needed.</p>
+</div></header>
+
+<main><div class="wrap">
+
+<div class="tip"><p><strong>No install yet?</strong> The <a href="playground.html">playground</a> runs the same screen in your browser, with a 3D view of how the panel buckles. Every example in this tutorial has a link that opens it there.</p></div>
+
+<div class="toc"><strong>On this page</strong>
+<ol>
+  <li><a href="#install">Install</a></li>
+  <li><a href="#first-run">Run the shipped example</a></li>
+  <li><a href="#read">Read the report</a></li>
+  <li><a href="#write">Write your own config</a></li>
+  <li><a href="#act">Act on the verdict</a></li>
+  <li><a href="#tune">Set it up for your program</a></li>
+  <li><a href="#batch">Screen a folder and gate a pipeline</a></li>
+  <li><a href="#trust">Check the tool itself</a></li>
+  <li><a href="#drape">Optional: the drape preview</a></li>
+  <li><a href="#trouble">When something goes wrong</a></li>
+</ol></div>
+
+<section id="install" class="tstep">
+  <div class="kicker">Step 1 · two minutes</div>
+  <h2>Install</h2>
+  <p>You need Python 3.10 or newer. On Linux or macOS:</p>
+  <pre class="code">git clone https://github.com/sunkencity999/plygate plygate
+cd plygate
+./install.sh
+source .venv/bin/activate</pre>
+  <p>The installer creates a virtual environment in <code>.venv</code>, installs PlyGate into it, and then proves the install works by running three things: the published benchmarks, a design screen, and a small drape solve. If any of them fails it says so and stops. On Windows, or to do it by hand:</p>
+  <pre class="code">python -m venv .venv
+.venv\Scripts\activate            <span class="c"># Linux/macOS: source .venv/bin/activate</span>
+pip install -e .
+plygate validate --summary        <span class="c"># should end with VALIDATION: PASS</span></pre>
+  <div class="note"><p>Each new terminal needs <code>source .venv/bin/activate</code> again before <code>plygate</code> is on the path.</p></div>
+</section>
+
+<section id="first-run" class="tstep">
+  <div class="kicker">Step 2 · one minute</div>
+  <h2>Run the shipped example</h2>
+  <pre class="code">$ plygate screen configs/screen/skin-panel-pass.yaml --out results/
+PlyGate 0.2.0 — laminate pre-screen (never FAA certification evidence)
+design screen: skin-panel-pass  (16 plies, IM7/8552, 2 load case(s))
+readable report:  results/skin-panel-pass/report.html
+
+==== VERDICT: <span class="ok">PASS</span> ====
+  - all checks passed: layup design rules, first-ply failure (tsai-wu) for 2 load case(s), panel buckling
+screening report: results/skin-panel-pass/screening_report.json</pre>
+  <p>Two files were written to <code>results/skin-panel-pass/</code>:</p>
+  <dl class="fieldlist">
+    <dt>report.html</dt><dd>The report for people. One self-contained file: open it in a browser, attach it to a ticket, email it.</dd>
+    <dt>screening_report.json</dt><dd>The same content for machines, plus provenance. This is the record.</dd>
+  </dl>
+  <p>Now run the failing sibling, which is the same panel with more compression:</p>
+  <pre class="code">$ plygate screen configs/screen/skin-panel-buckling-fail.yaml --out results/
+==== VERDICT: <span class="bad">FAIL</span> ====
+  - buckling: load case 'LC1 compression + shear' buckles: the panel buckles at 0.91x the
+    applied load against a factor of 1.5 (margin of safety -0.39)
+$ echo $?
+1</pre>
+  <div class="note"><p><strong>See it move.</strong> Open the <a href="playground.html#m=IM7%2F8552&amp;l=%5B45%2F-45%2F0%2F90%5D2s&amp;a=600&amp;b=200&amp;e=simply_supported&amp;nx=-160&amp;ny=0&amp;nxy=20&amp;fs=1.5&amp;kd=1">failing panel in the playground</a>: the 3D view shows the shape it buckles into, and dragging the Nx slider back toward −60 N/mm brings it back to PASS.</p></div>
+</section>
+
+<section id="read" class="tstep">
+  <div class="kicker">Step 3 · three minutes</div>
+  <h2>Read the report</h2>
+  <p>Open <code>results/skin-panel-pass/report.html</code> (or <a href="examples/skin-panel-pass/report.html">the copy on this site</a>). From top to bottom:</p>
+  <h3>Verdict and reasons</h3>
+  <p>One of four verdicts, then the reasons in plain language. For anything other than PASS, each reason names the check, the load case, the number and the limit it was compared with.</p>
+  <h3>Laminate</h3>
+  <p>What PlyGate understood you to mean: the expanded stacking sequence, ply count and thickness, the share of plies in each direction, and the effective moduli. Check this first. If the stacking sequence is not what you intended, nothing below it matters.</p>
+  <h3>Layup design rules</h3>
+  <p>One row per rule with pass or its severity, a sentence saying what is wrong and why it matters, and the handbook paragraph the rule comes from.</p>
+  <h3>First-ply failure</h3>
+  <dl class="fieldlist">
+    <dt>strength_ratio</dt><dd>The factor by which the applied load can grow before the first ply fails by the chosen criterion. 2.0 means failure at twice the applied load.</dd>
+    <dt>margin_of_safety</dt><dd>Strength ratio divided by the factor of safety, minus one. Negative means FAIL. Below 0.10 means MARGINAL. Limit load cases get the factor of safety (1.5 by default); ultimate load cases get 1.0.</dd>
+    <dt>fiber margin</dt><dd>The same margin for the first <em>fiber-direction</em> failure. If the margin of safety is negative but the fiber margin is positive, the screen is predicting matrix cracking, not rupture.</dd>
+    <dt>critical</dt><dd>Which ply governs, where in its thickness, in which mode, and the stresses there in the ply's own axes.</dd>
+    <dt>strength_ratio_by_criterion</dt><dd>The strength ratio by all five criteria, so you can see whether the answer depends on the choice.</dd>
+  </dl>
+  <h3>Panel buckling</h3>
+  <dl class="fieldlist">
+    <dt>load_factor</dt><dd>The multiple of the applied load at which the panel buckles. Blank for a load case that cannot buckle the panel, such as pure tension.</dd>
+    <dt>margin_of_safety</dt><dd>Load factor divided by the buckling factor of safety, minus one.</dd>
+    <dt>edges</dt><dd>The edge support assumed. The default, all four edges simply supported, is conservative for a panel that is supported along all four edges. A panel with a free edge is outside this check.</dd>
+    <dt>span_to_thickness</dt><dd>The shorter side divided by the laminate thickness. Below 50 the result is marked MARGINAL; below 20 buckling is not evaluated.</dd>
+  </dl>
+  <h3>Envelope findings</h3>
+  <p>Anything about the configuration that limits how far the result can be trusted: a thick panel, an unsymmetric laminate, clamped edges, a compression case with no knockdown. These are the tool telling you about itself.</p>
+  <h3>Not covered</h3>
+  <p>The same list on every report: holes and joints, impact, environment, ply drops, curvature, through-thickness stress, fatigue. A PASS says nothing about any of them.</p>
+  <h3>Provenance (JSON only)</h3>
+  <p>Tool version, source commit, a SHA-256 of the config file, package versions, platform, timestamp and a run id. Enough to say later exactly what produced a result.</p>
+</section>
+
+<section id="write" class="tstep">
+  <div class="kicker">Step 4 · four minutes</div>
+  <h2>Write your own config</h2>
+  <p>Copy <code>configs/screen/skin-panel-pass.yaml</code> and change it. A complete config:</p>
+  <pre class="code">name: wing-skin-bay-7
+material:                         <span class="c"># inline: straight from your datasheet or allowables</span>
+  name: my-tape-RTD
+  e1_gpa: 150.0                   <span class="c"># fiber-direction modulus</span>
+  e2_gpa: 9.0                     <span class="c"># transverse modulus</span>
+  g12_gpa: 4.8                    <span class="c"># in-plane shear modulus</span>
+  nu12: 0.32                      <span class="c"># major Poisson's ratio</span>
+  ply_thickness_mm: 0.19          <span class="c"># cured ply thickness</span>
+  xt_mpa: 2300                    <span class="c"># fiber tension strength</span>
+  xc_mpa: 1400                    <span class="c"># fiber compression strength (positive number)</span>
+  yt_mpa: 60                      <span class="c"># transverse tension strength</span>
+  yc_mpa: 250                     <span class="c"># transverse compression strength (positive number)</span>
+  s12_mpa: 85                     <span class="c"># in-plane shear strength</span>
+layup: "[45/-45/0_2/90]s"         <span class="c"># first ply listed is the bottom surface</span>
+panel:
+  a_mm: 500                       <span class="c"># side along x, the 0° direction</span>
+  b_mm: 180                       <span class="c"># side along y</span>
+loads:                            <span class="c"># running loads in N/mm, tension positive</span>
+  - name: LC1 up-bending
+    type: limit                   <span class="c"># limit: factor of safety applied. ultimate: not applied</span>
+    nx: -120
+    nxy: 35
+  - name: LC2 down-bending
+    type: limit
+    nx: 210
+criteria:
+  failure: tsai_wu
+  factor_of_safety: 1.5</pre>
+  <h3 id="notation">The layup notation</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>You write</th><th>PlyGate builds (bottom to top)</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">[45/-45/0/90]s</td><td class="mono">45 / −45 / 0 / 90 / 90 / 0 / −45 / 45</td></tr>
+      <tr><td class="mono">[0/90]2s</td><td class="mono">0 / 90 / 0 / 90 / 90 / 0 / 90 / 0</td></tr>
+      <tr><td class="mono">[0_2/±45/90]s</td><td class="mono">0 / 0 / 45 / −45 / 90 / 90 / −45 / 45 / 0 / 0</td></tr>
+      <tr><td class="mono">[0/45/90b]s</td><td class="mono">0 / 45 / 90 / 45 / 0 &nbsp;(the 90 is a single mid-ply)</td></tr>
+      <tr><td class="mono">[(0/90)3/45]T</td><td class="mono">0 / 90 / 0 / 90 / 0 / 90 / 45 &nbsp;(T = total, no mirror)</td></tr>
+      <tr><td class="mono">[0, 45, -45, 90]</td><td class="mono">a plain list is taken exactly as written</td></tr>
+    </tbody>
+  </table></div>
+  <div class="notation viz-root fit" data-notation>
+    <label for="notation-input">Try it: type a layup</label>
+    <input id="notation-input" type="text" value="[45/-45/0_2/90]s" spellcheck="false" autocomplete="off" autocapitalize="off">
+    <div class="chips">
+      <button type="button" data-layup="[45/-45/0/90]2s">[45/-45/0/90]2s</button>
+      <button type="button" data-layup="[0_2/±45/90]s">[0_2/±45/90]s</button>
+      <button type="button" data-layup="[0/45/90b]s">[0/45/90b]s</button>
+      <button type="button" data-layup="[(0/90)3/45]T">[(0/90)3/45]T</button>
+      <button type="button" data-layup="[45/-45/0_6]s">[45/-45/0_6]s</button>
+      <button type="button" data-layup="[30/-30]4s">[30/-30]4s</button>
+    </div>
+    <div class="notation-out" aria-live="polite"></div>
+    <div class="viz-tip" role="status"></div>
+  </div>
+  <p>The report's Laminate section prints the expanded sequence, so you can always confirm it.</p>
+  <h3>Signs and directions</h3>
+  <ul>
+    <li><strong>x</strong> is the 0° fiber direction and the panel side <code>a_mm</code>. Ply angles are measured from x toward y.</li>
+    <li><code>nx</code>, <code>ny</code>: negative is compression. <code>nxy</code> is shear; its sign matters for laminates with ±45° plies near the surface.</li>
+    <li>Moments <code>mx</code>, <code>my</code>, <code>mxy</code> (N·mm/mm) are accepted by the strength check. The buckling check ignores them and says so.</li>
+  </ul>
+  <h3>What you can leave out</h3>
+  <ul>
+    <li><strong>No <code>loads</code>:</strong> only the design rules are checked, and the report says so. Useful very early.</li>
+    <li><strong>No <code>panel</code>:</strong> strength is checked, buckling is not, and the report says so.</li>
+    <li><strong>No strengths in the material:</strong> allowed when there are no loads.</li>
+  </ul>
+  <div class="caution"><p><strong>The loader is strict on purpose.</strong> A misspelled key is an error with a suggestion, not a silent default: <code>config: unknown key 'panle'. Did you mean 'panel'?</code>. Otherwise a typo would screen a different laminate from the one you wrote down.</p></div>
+</section>
+
+<section id="act" class="tstep">
+  <div class="kicker">Step 5</div>
+  <h2>Act on the verdict</h2>
+  <div class="tablewrap"><table class="vtable">
+    <thead><tr><th>Verdict</th><th>Exit</th><th>What it means</th><th>What to do</th></tr></thead>
+    <tbody>
+      <tr><td><span class="verdict pass">PASS</span></td><td class="num">0</td><td>Every check that was run has margin, and no rule is broken.</td><td>Send it to validated analysis. A PASS is permission to spend analyst time, not a result.</td></tr>
+      <tr><td><span class="verdict marginal">MARGINAL</span></td><td class="num">2</td><td>A margin under 0.10, a design-rule deviation, or a configuration near the edge of what the screen can judge.</td><td>Read the reasons. Fix it if it is cheap to fix. Otherwise send it on with the report attached so the analyst knows where to look. <a href="playground.html#m=IM7%2F8552&amp;l=%5B45%2F-45%2F0_3%5Ds&amp;a=500&amp;b=150&amp;e=simply_supported&amp;nx=400&amp;ny=0&amp;nxy=0&amp;fs=1.5&amp;kd=1">A layup with margin that breaks two rules</a>.</td></tr>
+      <tr><td><span class="verdict fail">FAIL</span></td><td class="num">1</td><td>A negative margin in strength, design strain or buckling, or a rule your program has set to fail.</td><td>Change the design. The reason names the load case and the governing ply or mode. Two cases deserve a second look before redesigning: a buckling failure with the default simply supported edges (<a href="playground.html#m=IM7%2F8552&amp;l=%5B45%2F-45%2F0%2F90%5D2s&amp;a=600&amp;b=200&amp;e=clamped&amp;nx=-160&amp;ny=0&amp;nxy=20&amp;fs=1.5&amp;kd=1">the same panel with clamped edges</a>), and a strength failure in a matrix mode with a positive fiber margin (<a href="playground.html#m=IM7%2F8552&amp;l=%5B0%2F90%5D2s&amp;a=500&amp;b=300&amp;e=simply_supported&amp;nx=600&amp;ny=0&amp;nxy=0&amp;fs=1.5&amp;kd=1">a cross-ply in tension</a>).</td></tr>
+      <tr><td><span class="verdict envelope">OUT OF ENVELOPE</span></td><td class="num">3</td><td>The input is outside what the screen can evaluate at all, such as a non-physical material.</td><td>Check the input. If it is right, this candidate goes to analysis without a screen result.</td></tr>
+      <tr><td><span class="verdict error">ERROR</span></td><td class="num">4</td><td>The tool itself failed. Says nothing about the laminate.</td><td>Re-run with <code>PLYGATE_DEBUG=1</code> and report it.</td></tr>
+      <tr><td><span class="verdict error">INVALID CONFIG</span></td><td class="num">5</td><td>The config could not be read as written. No screen was run.</td><td>Fix the line the message points to.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="tune" class="tstep">
+  <div class="kicker">Step 6</div>
+  <h2>Set it up for your program</h2>
+  <p>The defaults come from public handbooks. Before PlyGate is used as a gate, the group that owns your analysis methods should decide these:</p>
+  <pre class="code">material_file: ../materials/program-allowables.yaml   <span class="c"># your controlled lamina data</span>
+material: IM7-8552-ETW-B                              <span class="c"># a name from that file</span>
+panel:
+  a_mm: 500
+  b_mm: 180
+  edges: simply_supported       <span class="c"># or clamped_x_ends, clamped_y_ends, clamped</span>
+criteria:
+  failure: max_strain           <span class="c"># tsai_wu | max_stress | max_strain | tsai_hill | hashin</span>
+  factor_of_safety: 1.5         <span class="c"># on limit load cases</span>
+  buckling_factor_of_safety: 1.5
+  strength_knockdown: 0.8       <span class="c"># multiplies every strength (environment, basis)</span>
+  marginal_margin: 0.10         <span class="c"># margins below this are MARGINAL</span>
+  matrix_failure: fail          <span class="c"># or marginal: matrix cracking with fiber margin is flagged, not failed</span>
+  design_strain:                <span class="c"># laminate strain cutoffs, microstrain</span>
+    tension: 5500
+    compression: 4500
+    shear: 9000
+rules:
+  ten_percent: fail             <span class="c"># each rule: fail | marginal | info | off</span>
+  max_contiguous_plies: 3
+  outer_plies_45: marginal</pre>
+  <p>A material file is the same shape as the built-in library. Keep one per program under version control:</p>
+  <pre class="code">materials:
+  IM7-8552-ETW-B:
+    description: "B-basis, 180 F wet, from allowables report AR-0031"
+    e1_gpa: 150.0
+    e2_gpa: 7.2
+    <span class="c"># ... the same fields as the inline material above</span></pre>
+  <div class="caution"><p><strong>The built-in library is not design data.</strong> <code>plygate materials</code> lists seven public material sets with their sources. They are mean or typical room-temperature values for screening studies and for reproducing benchmarks. See the <a href="reference.html#materials">reference</a>.</p></div>
+</section>
+
+<section id="batch" class="tstep">
+  <div class="kicker">Step 7</div>
+  <h2>Screen a folder and gate a pipeline</h2>
+  <pre class="code">$ plygate batch candidates/ --out results/
+  PASS             bay-7-option-a.yaml          min strength MS +1.42; min buckling MS +0.31
+  FAIL             bay-7-option-b.yaml          min strength MS +0.88; min buckling MS -0.22
+  MARGINAL         bay-7-option-c.yaml          min strength MS +1.10; rules: ten_percent
+3 configs: 1 PASS, 1 FAIL, 1 MARGINAL
+summary: results/batch_summary.html (also .csv and .json)</pre>
+  <p>(Illustrative output: the format is real, the three candidates are made up.) The batch exits with the code of its worst result. To block a hand-off in CI:</p>
+  <pre class="code"><span class="c"># any CI system: fail the job on FAIL, errors or bad configs; let MARGINAL through with its report</span>
+plygate batch candidates/ --out screening/
+code=$?
+if [ "$code" -eq 1 ] || [ "$code" -ge 4 ]; then exit 1; fi</pre>
+  <p>To measure how well the screen would have done on layups whose outcome you already know, add a <code>known_outcome</code> to each config. The batch then counts failures caught, failures missed and false alarms. See <a href="evidence.html#retrospective">Measure it on your own layups</a>.</p>
+</section>
+
+<section id="trust" class="tstep">
+  <div class="kicker">Step 8</div>
+  <h2>Check the tool itself</h2>
+  <pre class="code">$ plygate validate --summary
+[PASS] kaw-abd: Stiffness matrices of an unsymmetric [0/30/-45] laminate  (18/18 within tolerance)
+[PASS] nafems-strength: NAFEMS laminated-shell strength benchmark (reserve factors)  (10/10 within tolerance)
+[PASS] nasa-tp3007-analysis: NASA buckling analysis of six AS4/3502 laminates  (6/6 within tolerance)
+...
+169 values compared across 17 benchmarks; 134 of 134 checked values within tolerance
+VALIDATION: PASS</pre>
+  <p>This recomputes every published reference result on your machine with your installed versions. Run it after installing and after any upgrade. The <a href="evidence.html">Evidence</a> page shows the same data with the sources.</p>
+</section>
+
+<section id="drape" class="tstep">
+  <div class="kicker">Optional</div>
+  <h2>The drape preview</h2>
+  <p>The drape preview answers a different question: does a one- or two-ply stack settle under gravity and stay bonded? It is a research preview in normalized units, built on a learned solver. Use it for exploration, not as a gate.</p>
+  <pre class="code">plygate drape configs/sane-laminate.yaml --out results/     <span class="c"># about 2 min on an M-series CPU; 10 s on a GPU for v0.1</span></pre>
+  <p>It writes the same report plus before and after images. The four shipped results can be <a href="index.html#drape-examples">rotated in 3D on the overview page</a>. Its checks are static force balance, interlayer gap, energy constancy and a stability probe. The config format and the solver's measured limits are in the <a href="reference.html#drape-config">reference</a>. <code>plygate check</code> runs whichever screen a config describes.</p>
+</section>
+
+<section id="trouble" class="tstep">
+  <div class="kicker">If it goes wrong</div>
+  <h2>When something goes wrong</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>You see</th><th>Cause and fix</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">INVALID_CONFIG … unknown key</td><td>A misspelled or misplaced key. The message names it and suggests the nearest valid one.</td></tr>
+      <tr><td class="mono">material 'X' has no ply thickness</td><td>Three library materials come from sources that give no ply thickness. Add <code>ply_thickness_mm:</code> at the top level.</td></tr>
+      <tr><td class="mono">strengths are incomplete</td><td>Give all five strengths or none. None is allowed only when there are no loads.</td></tr>
+      <tr><td class="mono">layup: cannot read …</td><td>Check brackets and slashes. Quote the layup string in YAML.</td></tr>
+      <tr><td class="mono">a value like 5e-4 is rejected elsewhere</td><td>YAML reads <code>5e-4</code> as text. PlyGate accepts it, but other tools may not: write <code>5.0e-4</code>.</td></tr>
+      <tr><td class="mono">ERROR (exit 4)</td><td>A bug or a broken install. Re-run with <code>PLYGATE_DEBUG=1</code> for the traceback, and run <code>plygate validate</code>.</td></tr>
+      <tr><td class="mono">plygate: command not found</td><td>The virtual environment is not active: <code>source .venv/bin/activate</code>.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+</div></main>
+
+<footer><div class="wrap">
+  <p><strong>PlyGate output is never FAA certification evidence.</strong> It is a pre-screen that
+  protects the validated-FEA capacity that produces that evidence.</p>
+  <p>Drape preview built on the <a href="https://zhoujingyu.com/nedo/">NeDO learned optimizer</a>
+  (Zhou, Zhou, Cao, Macklin, Chen; Apache-2.0) and the
+  <a href="https://github.com/sunkencity999/nedo-experiments">nedo-experiments</a> research series.
+  PlyGate v0.2.0 · Apache License 2.0. This site is generated by
+  <code>scripts/build_site.py</code>.</p>
+</div></footer>
+<script src="site.js"></script>
+<script src="plymath.js"></script>
+<script src="interactive.js"></script>
+</body>
+</html>

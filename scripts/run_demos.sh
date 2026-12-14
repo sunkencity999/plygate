@@ -1,14 +1,36 @@
-#!/bin/bash
-# Run the four PlyGate demo configs on the RTX 5090 and collect example outputs.
+#!/usr/bin/env bash
+# Re-run every example config and refresh the committed outputs under examples/.
+#
+#   scripts/run_demos.sh                 # uses `plygate` from the active environment
+#   PLYGATE_GPU=<uuid> scripts/run_demos.sh   # pin the drape runs to one GPU
+#
+# The design-screen examples take milliseconds.  The four drape previews take
+# about 10 s each on an NVIDIA GPU and a few minutes each on CPU.
 set -uo pipefail
-export CUDA_VISIBLE_DEVICES=GPU-549da9d1-4ac0-e1ee-91aa-346634d236cd
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+repo="$(dirname "$here")"
+cd "$repo"
+[[ -n "${PLYGATE_GPU:-}" ]] && export CUDA_VISIBLE_DEVICES="$PLYGATE_GPU"
 export PYVISTA_OFF_SCREEN=true
-PY=/home/sunkencity999/builds/nedo/.venv/bin/python
-REPO=/home/sunkencity999/projects/plygate
-cd "$REPO"
-mkdir -p "$REPO/results"
-for cfg in sane-laminate extreme-anisotropy stiff-bond-transient hybrid-rescue; do
+command -v plygate >/dev/null 2>&1 || { echo "plygate not found: activate the environment first (source .venv/bin/activate)" >&2; exit 4; }
+
+out="$repo/examples"
+status=0
+for cfg in configs/screen/*.yaml configs/sane-laminate.yaml configs/extreme-anisotropy.yaml \
+           configs/stiff-bond-transient.yaml configs/hybrid-rescue.yaml; do
+  [[ -f "$cfg" ]] || continue
   echo "================ $cfg ================"
-  "$PY" -m plygate.cli check "configs/$cfg.yaml" --out "$REPO/results"
-  echo "---- exit code: $? ----"
+  plygate check "$cfg" --out "$out"
+  code=$?
+  echo "---- exit code: $code ----"
+  # 4 (ERROR) and 5 (INVALID_CONFIG) mean the run itself broke
+  [[ $code -ge 4 ]] && status=$code
 done
+# keep the committed examples small: pack each final mesh into one compact file
+# for the site's 3D viewer, then drop the raw position dumps
+for dump in "$out"/*/positions_after.npy; do
+  [[ -f "$dump" ]] || continue
+  python "$here/pack_mesh.py" "$(dirname "$dump")" || status=4
+done
+find "$out" -name '*.npy' -delete
+exit $status

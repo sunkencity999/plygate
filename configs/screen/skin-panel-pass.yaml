@@ -1,0 +1,26 @@
+# Design screen example 1 of 4: a skin panel that passes.
+#
+# A 16-ply quasi-isotropic IM7/8552 panel between stiffeners, 600 x 200 mm,
+# under two limit load cases.  Run it:
+#
+#     plygate screen configs/screen/skin-panel-pass.yaml --out results/
+#
+# The material comes from the built-in library (NCAMP room-temperature MEAN
+# values: fine for a screening study, not design allowables).
+name: skin-panel-pass
+material: IM7/8552
+layup: "[45/-45/0/90]2s"          # first ply listed is the bottom surface
+panel:
+  a_mm: 600                       # along x, the 0-degree direction
+  b_mm: 200
+loads:                            # N/mm, tension positive
+  - name: LC1 compression + shear
+    type: limit                   # limit loads get the factor of safety
+    nx: -60
+    nxy: 20
+  - name: LC2 tension
+    type: limit
+    nx: 300
+criteria:
+  failure: tsai_wu                # tsai_wu | max_stress | max_strain | tsai_hill | hashin
+  factor_of_safety: 1.5

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "plygate"
-version = "0.1.0"
-description = "Go/no-go pre-screen for composite laminate layup configurations — preview-grade simulation that protects the validated FEA capacity that produces FAA certification evidence"
+version = "0.2.0"
+description = "Go/no-go pre-screen for composite laminate layups: design rules, first-ply-failure margins and panel buckling in real units, plus a learned-solver drape preview. Protects validated-FEA capacity; never FAA certification evidence."
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
@@ -19,6 +19,9 @@ dependencies = [
     "pyvista>=0.44",
 ]
 
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
 [project.urls]
 Homepage = "https://sunkencity999.github.io/plygate/"
 Repository = "https://github.com/sunkencity999/plygate"
@@ -31,3 +34,8 @@ include = ["plygate", "plygate.*"]
 
 [tool.setuptools.package-data]
 "plygate._vendor" = ["checkpoints/*.pt", "NEDO-LICENSE"]
+"plygate" = ["data/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["solver: runs the learned drape solver (slow; needs torch and warp)"]

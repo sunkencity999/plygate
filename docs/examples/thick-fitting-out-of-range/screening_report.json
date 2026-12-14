@@ -1,0 +1,465 @@
+{
+  "schema_version": "2.0",
+  "report_type": "plygate.screening_report",
+  "kind": "design_screen",
+  "disclaimer": "PlyGate is a preview-grade pre-screen that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. This screening report is NEVER FAA certification evidence.",
+  "config_name": "thick-fitting-out-of-range",
+  "provenance": {
+    "run_id": "61be57bb11734d839f6197edd529d02e",
+    "created_utc": "2026-12-14T00:25:50Z",
+    "plygate_version": "0.2.0",
+    "git_commit": "b72619308ece-dirty",
+    "python": "3.13.18",
+    "platform": "Darwin arm64",
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "PyYAML": "6.0.4"
+    },
+    "config_file": "thick-fitting-out-of-range.yaml",
+    "config_sha256": "cbac3b9b275f7ddc8eb04e8fd333330cf3625eb698af327aa5be2df9bb41f4b4"
+  },
+  "config": {
+    "name": "thick-fitting-out-of-range",
+    "layup": "[45/0/-45/90]5s",
+    "stacking_sequence_deg": [
+      45.0,
+      0.0,
+      -45.0,
+      90.0,
+      45.0,
+      0.0,
+      -45.0,
+      90.0,
+      45.0,
+      0.0,
+      -45.0,
+      90.0,
+      45.0,
+      0.0,
+      -45.0,
+      90.0,
+      45.0,
+      0.0,
+      -45.0,
+      90.0,
+      90.0,
+      -45.0,
+      0.0,
+      45.0,
+      90.0,
+      -45.0,
+      0.0,
+      45.0,
+      90.0,
+      -45.0,
+      0.0,
+      45.0,
+      90.0,
+      -45.0,
+      0.0,
+      45.0,
+      90.0,
+      -45.0,
+      0.0,
+      45.0
+    ],
+    "ply_thickness_mm": [
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19,
+      0.19
+    ],
+    "ply_material": [
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD",
+      "program-carbon-RTD"
+    ],
+    "materials": {
+      "program-carbon-RTD": {
+        "name": "program-carbon-RTD",
+        "e1_gpa": 150.0,
+        "e2_gpa": 9.0,
+        "g12_gpa": 4.8,
+        "nu12": 0.32,
+        "ply_thickness_mm": 0.19,
+        "xt_mpa": 2300.0,
+        "xc_mpa": 1400.0,
+        "yt_mpa": 60.0,
+        "yc_mpa": 250.0,
+        "s12_mpa": 85.0,
+        "density_kg_m3": 0.0,
+        "description": "",
+        "source": "",
+        "basis": ""
+      }
+    },
+    "panel_mm": {
+      "a": 180.0,
+      "b": 90.0,
+      "edges": "simply_supported"
+    },
+    "loads": [
+      {
+        "name": "LC1 compression",
+        "type": "ultimate",
+        "nx": -1500.0,
+        "ny": 0.0,
+        "nxy": 0.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0
+      }
+    ],
+    "criteria": {
+      "failure": "max_strain",
+      "factor_of_safety": 1.5,
+      "buckling_factor_of_safety": 1.5,
+      "strength_knockdown": 0.8,
+      "marginal_margin": 0.1,
+      "matrix_failure": "fail",
+      "design_strain_microstrain": {
+        "tension": 5500.0,
+        "compression": 4500.0,
+        "shear": 9000.0
+      }
+    },
+    "rules": {
+      "symmetric": "marginal",
+      "balanced": "marginal",
+      "ten_percent": "marginal",
+      "max_contiguous": "marginal",
+      "max_percent": "info",
+      "outer_plies_45": "info",
+      "angle_step": "off",
+      "min_percent": 10.0,
+      "max_percent_limit": 60.0,
+      "max_contiguous_plies": 4,
+      "max_angle_step_deg": 45.0
+    },
+    "notes": ""
+  },
+  "laminate": {
+    "ply_count": 40,
+    "thickness_mm": 7.6,
+    "stacking_sequence": "45/0/-45/90/45/0/-45/90/45/0/-45/90/45/0/-45/90/45/0/-45/90_2/-45/0/45/90/-45/0/45/90/-45/0/45/90/-45/0/45/90/-45/0/45",
+    "percent_by_angle": {
+      "-45": 25.0,
+      "0": 25.0,
+      "45": 25.0,
+      "90": 25.0
+    },
+    "areal_mass_kg_m2": null,
+    "engineering_constants": {
+      "Ex_gpa": 56.9249,
+      "Ey_gpa": 56.9249,
+      "Gxy_gpa": 21.6734,
+      "nuxy": 0.3132,
+      "Ex_flexural_gpa": 58.9796,
+      "Ey_flexural_gpa": 50.0234
+    },
+    "A_N_per_mm": [
+      [
+        479697.193,
+        150261.272,
+        0.0
+      ],
+      [
+        150261.272,
+        479697.193,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        164717.961
+      ]
+    ],
+    "B_N": [
+      [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      [
+        -0.0,
+        -0.0,
+        0.0
+      ]
+    ],
+    "D_N_mm": [
+      [
+        2447537.151,
+        769551.492,
+        102175.26
+      ],
+      [
+        769551.492,
+        2077760.02,
+        102175.26
+      ],
+      [
+        102175.26,
+        102175.26,
+        839136.354
+      ]
+    ]
+  },
+  "envelope": {
+    "status": "marginal",
+    "findings": [
+      {
+        "severity": "marginal",
+        "check": "buckling_thin_plate",
+        "message": "panel span-to-thickness ratio is 11.8; thin-plate theory over-predicts the buckling load of panels this thick (by 14% at a ratio of 20 and 54% at 10 in published shear-deformable results for a carbon cross-ply plate), so the buckling check was not evaluated. Buckling of this panel needs shear-deformable analysis."
+      }
+    ]
+  },
+  "checks": {
+    "design_rules": {
+      "status": "pass",
+      "rules": [
+        {
+          "id": "symmetric",
+          "status": "pass",
+          "message": "symmetric about the midplane",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 1",
+          "data": {
+            "b_coupling_ratio": 8.881154023614777e-17
+          }
+        },
+        {
+          "id": "balanced",
+          "status": "pass",
+          "message": "balanced: every +\u03b8 ply has a -\u03b8 partner",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 2",
+          "data": {
+            "a16_over_a11": 1.5531841140085315e-17,
+            "a26_over_a22": 5.241996384778795e-17
+          }
+        },
+        {
+          "id": "ten_percent",
+          "status": "pass",
+          "message": "at least 10% of plies in each of 0, +45, -45 and 90",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(2) and A-18; Bailie et al. Guideline 4",
+          "data": {
+            "percent_by_direction": {
+              "0": 25.0,
+              "45": 25.0,
+              "-45": 25.0,
+              "90": 25.0
+            },
+            "min_percent": 10.0
+          }
+        },
+        {
+          "id": "max_contiguous",
+          "status": "pass",
+          "message": "no more than 4 adjacent plies of one orientation (longest run: 2)",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(3) and A-21; Bailie et al. Guideline 13",
+          "data": {
+            "longest_run": 2,
+            "angle_deg": 90.0,
+            "limit": 4
+          }
+        },
+        {
+          "id": "max_percent",
+          "status": "pass",
+          "message": "no more than 60% of plies in any one direction (largest: 25.0% at -45\u00b0)",
+          "source": "Bailie et al. Guideline 17",
+          "data": {
+            "largest_share_percent": 25.0,
+            "angle_deg": -45.0,
+            "limit": 60.0
+          }
+        },
+        {
+          "id": "outer_plies_45",
+          "status": "pass",
+          "message": "\u00b145 plies on both outer surfaces",
+          "source": "MIL-HDBK-17-3F A-24; Bailie et al. Guideline 7",
+          "data": {
+            "bottom_deg": 45.0,
+            "top_deg": 45.0
+          }
+        }
+      ]
+    },
+    "strength": {
+      "status": "pass",
+      "criterion": "max_strain",
+      "strength_knockdown": 0.8,
+      "matrix_failure": "fail",
+      "load_cases": [
+        {
+          "name": "LC1 compression",
+          "type": "ultimate",
+          "status": "pass",
+          "factor_of_safety": 1.0,
+          "strength_ratio": 2.1535,
+          "margin_of_safety": 1.1535,
+          "fiber_strength_ratio": 2.1533,
+          "fiber_margin_of_safety": 1.1533,
+          "critical": {
+            "ply": 2,
+            "angle_deg": 0.0,
+            "location": "bottom",
+            "mode": "fiber compression strain",
+            "mode_class": "fiber",
+            "stress_12_mpa": [
+              -520.144,
+              -0.212,
+              0.0
+            ],
+            "strain_12_microstrain": [
+              -3467.2,
+              1086.1,
+              0.0
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 2.1679,
+            "max_stress": 2.1533,
+            "max_strain": 2.1535,
+            "tsai_hill": 2.1537,
+            "hashin": 2.1533
+          },
+          "midplane_strain_microstrain": [
+            -3467.17,
+            1086.06,
+            -0.0
+          ],
+          "curvature_per_m": [
+            0.0,
+            -0.0,
+            -0.0
+          ]
+        }
+      ]
+    },
+    "design_strain": {
+      "status": "pass",
+      "load_cases": [
+        {
+          "name": "LC1 compression",
+          "status": "pass",
+          "governing": "compression",
+          "margin_of_safety": 0.2979,
+          "applied_microstrain": {
+            "tension": 1086.1,
+            "compression": 3467.2,
+            "shear": 4553.2
+          },
+          "allowable_microstrain": {
+            "tension": 5500.0,
+            "compression": 4500.0,
+            "shear": 9000.0
+          }
+        }
+      ]
+    },
+    "buckling": {
+      "span_to_thickness": 11.84,
+      "edges": "simply_supported",
+      "edges_description": "all four edges simply supported",
+      "method": "Rayleigh-Ritz, classical plate theory",
+      "status": "not_evaluated",
+      "note": "panel span-to-thickness ratio is 11.8; thin-plate theory over-predicts the buckling load of panels this thick (by 14% at a ratio of 20 and 54% at 10 in published shear-deformable results for a carbon cross-ply plate), so the buckling check was not evaluated. Buckling of this panel needs shear-deformable analysis."
+    }
+  },
+  "not_covered": [
+    "notches, holes and bolted joints (bearing, bypass, open-hole strength)",
+    "impact damage and damage tolerance (compression after impact)",
+    "environment and statistical basis, beyond the single strength_knockdown factor",
+    "ply drops, tapers and free-edge interlaminar stresses",
+    "curved panels, stiffener interaction and postbuckling",
+    "transverse shear and through-thickness stresses",
+    "fatigue, creep and manufacturing defects",
+    "progressive failure after the first ply fails"
+  ],
+  "verdict": "MARGINAL",
+  "reasons": [
+    "envelope: panel span-to-thickness ratio is 11.8; thin-plate theory over-predicts the buckling load of panels this thick (by 14% at a ratio of 20 and 54% at 10 in published shear-deformable results for a carbon cross-ply plate), so the buckling check was not evaluated. Buckling of this panel needs shear-deformable analysis."
+  ],
+  "exit_code": 2
+}

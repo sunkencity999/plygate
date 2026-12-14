@@ -1,0 +1,154 @@
+{
+  "schema_version": "2.0",
+  "report_type": "plygate.screening_report",
+  "kind": "drape_preview",
+  "disclaimer": "PlyGate is a preview-grade pre-screen that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. This screening report is NEVER FAA certification evidence.",
+  "config_name": "hybrid-rescue",
+  "provenance": {
+    "run_id": "d918f5c58a754d14a9362513018dcf31",
+    "created_utc": "2026-12-14T00:40:26Z",
+    "plygate_version": "0.2.0",
+    "git_commit": "b72619308ece-dirty",
+    "python": "3.13.18",
+    "platform": "Darwin arm64",
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.18.1",
+      "PyYAML": "6.0.4",
+      "torch": "2.15.0",
+      "warp-lang": "1.20.1"
+    },
+    "config_file": "hybrid-rescue.yaml",
+    "config_sha256": "afae5c64bb415781af93a83d4ffc200dcdd981d31c63abfc9a94b55b32e4cb73"
+  },
+  "config": {
+    "name": "hybrid-rescue",
+    "plies": 2,
+    "angles_deg": [
+      0.0,
+      90.0
+    ],
+    "e1": 200.0,
+    "e2": 40.0,
+    "nu12": 0.3,
+    "g12": 20.0,
+    "bond_stiffness": 1000.0,
+    "bending_stiffness": 0.0005,
+    "density": 0.2,
+    "mesh_n": 65,
+    "side_m": 1.0,
+    "pin_height_m": 0.8,
+    "duration_s": 10.0,
+    "dt": 0.0033333333333333335,
+    "polish": "qs-lbfgs",
+    "switch_time_s": 2.0,
+    "iterations": 50,
+    "lbfgs_iter_cap": 60,
+    "lbfgs_history": 8,
+    "check_stride": 30,
+    "stability_probe": true
+  },
+  "envelope": {
+    "status": "ok",
+    "findings": [],
+    "adjustments": {
+      "iterations": 50
+    }
+  },
+  "checks": {
+    "static_residual": {
+      "status": "pass",
+      "value_N_rms": 0.00011557219209278195,
+      "hold_peak_N_rms": 0.00011557219209278195,
+      "fp32_floor_N_rms": 9.294107167079346e-05,
+      "tolerance_N_rms": 0.00011617633958849183,
+      "fraction_of_mean_vertex_load": 0.2487,
+      "note": "fp32 floor: no fp32 method, learned or classical, can be trusted a static residual much below ~20% of the per-vertex gravity load (experiment 005, frozen-step probe). True engineering statics (<<1% load) needs fp64/Newton \u2014 outside PlyGate's preview scope."
+    },
+    "interlayer_gap": {
+      "status": "pass",
+      "max_mm": 0.1897,
+      "mean_mm": 0.002567,
+      "hold_peak_mm": 0.1897,
+      "growth_mm_per_s": -9.235518429674415e-18,
+      "pass_threshold_mm": 1.0,
+      "marginal_ceiling_mm": 3.6,
+      "growth_fail_threshold_mm_per_s": 0.5
+    },
+    "energy_constancy": {
+      "status": "pass",
+      "elastic_drift_J": 0.0,
+      "elastic_peak_rise_J": 0.0,
+      "hold_window_s": 3.1,
+      "pass_threshold_J": 0.02,
+      "fail_threshold_J": 1.0
+    },
+    "stability_probe": {
+      "status": "pass",
+      "amplitude_m": 0.0005,
+      "seed": 20261213,
+      "steps": 8,
+      "inner_iterations": 237,
+      "recovered": true,
+      "before": {
+        "residual_rms": 0.00011557219209278195,
+        "elastic_energy": 0.16654720008955337,
+        "gap_max_mm": 0.18966278003063053
+      },
+      "kicked": {
+        "gap_max_mm": 3.1690082978457212,
+        "residual_rms": 1.3777860751975526
+      },
+      "after": {
+        "residual_rms": 0.00010466320148844001,
+        "elastic_energy": 0.16625728424696717,
+        "gap_max_mm": 0.18931642989628017
+      },
+      "elastic_change_J": -0.00028991584258619696,
+      "distance_rms_m": 0.00011758445907616988,
+      "distance_max_m": 0.0004610647156368941,
+      "wallclock_s": 1.14,
+      "note": "New in 0.2 and characterized on the validated scene only: the settled state is kicked by a small random displacement and the polish must bring it back. It can lower a verdict to MARGINAL but never to FAIL."
+    },
+    "fixed_point": {
+      "status": "info",
+      "max_displacement_last_step_m": 0.0,
+      "note": "at an exact quasi-static fixed point the positions stop changing (displacement = 0); velocity is derived as displacement/dt and reads 0 there"
+    },
+    "velocity_informational": {
+      "status": "info",
+      "final_max_velocity_m_s": 0.0
+    },
+    "drape_sanity": {
+      "status": "info",
+      "center_sag_m": 0.22371,
+      "edge_sag_ratio": 0.9929
+    }
+  },
+  "velocity_note": "Velocity is reported for information only and is NEVER a pass criterion: nedo-experiments 004/005 measured states with mm/s velocities ('looks settled') whose static residual was 3,700x the per-vertex load and whose interlayer gap was growing at +2.2 mm/s. The verdict uses static residual + gap + energy constancy.",
+  "hold": {
+    "static": true,
+    "polish_inner_iterations_in_window": 0,
+    "note": "The polish made no moves during the judged window, so the state was frozen: constant energy and zero gap growth follow by construction. The static-residual, gap-size and stability-probe checks carry the evidence."
+  },
+  "verdict": "PASS",
+  "reasons": [
+    "all checks passed: static residual at/below tolerance, interlayer gap within the 1 mm bar, elastic energy constant over the judged window, and the settled state recovered from the stability probe"
+  ],
+  "exit_code": 0,
+  "runtime": {
+    "wallclock_s": 126.92,
+    "environment": {
+      "device": "cpu",
+      "torch": "2.15.0",
+      "warp": "1.20.1",
+      "triton": false
+    },
+    "checkpoint": "2026-12-05.pt",
+    "checkpoint_sha256": "2be06733c735120e89ad008b1a79e216290a3026db9b83d5cb6389e06b3c498f",
+    "n_vertices": 8450,
+    "polish": "qs-lbfgs",
+    "learned_iterations_per_step": 50,
+    "polish_inner_iterations_total": 0
+  }
+}

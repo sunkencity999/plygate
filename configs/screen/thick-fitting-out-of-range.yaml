@@ -1,0 +1,34 @@
+# Design screen example 4 of 4: a thick, short panel.
+# Span/thickness is 12, where thin-plate buckling theory over-predicts by tens
+# of percent, so PlyGate declines to give a buckling margin -> MARGINAL with the
+# reason, instead of a confident wrong number.  Strength is still checked.
+#
+# This example also shows an inline material (use your program's controlled
+# values this way, or keep them in a file and point `material_file:` at it) and
+# a design strain cutoff.
+name: thick-fitting-out-of-range
+material:
+  name: program-carbon-RTD        # inline: your own controlled lamina data
+  e1_gpa: 150.0
+  e2_gpa: 9.0
+  g12_gpa: 4.8
+  nu12: 0.32
+  ply_thickness_mm: 0.19
+  xt_mpa: 2300
+  xc_mpa: 1400
+  yt_mpa: 60
+  yc_mpa: 250
+  s12_mpa: 85
+layup: "[45/0/-45/90]5s"          # 40 plies, 7.6 mm
+panel: {a_mm: 180, b_mm: 90}
+loads:
+  - name: LC1 compression
+    type: ultimate                # already ultimate: no factor of safety applied
+    nx: -1500
+criteria:
+  failure: max_strain
+  strength_knockdown: 0.8         # one environmental/statistical knockdown on all strengths
+  design_strain:                  # laminate strain cutoffs, microstrain
+    tension: 5500
+    compression: 4500
+    shear: 9000

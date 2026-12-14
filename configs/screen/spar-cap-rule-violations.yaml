@@ -1,0 +1,13 @@
+# Design screen example 3 of 4: a 0-degree-heavy layup with design-rule problems.
+# Margins are large, but the layup has no 90-degree plies and a block of six
+# 0-degree plies -> MARGINAL, with the rule and its handbook source in the report.
+name: spar-cap-rule-violations
+material: IM7/8552
+layup: "[45/-45/0_3]s"
+panel: {a_mm: 500, b_mm: 150}
+loads:
+  - name: LC1 axial tension
+    type: limit
+    nx: 400
+criteria:
+  factor_of_safety: 1.5

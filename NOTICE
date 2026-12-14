@@ -20,8 +20,21 @@ notice) — both are CPU-fallback guards, marked inline with
      (the fused path requires Triton, which is GPU-only).
 Upstream behavior on CUDA devices is unchanged.
 
+The vendored code imports the `triton` package at module load, and
+Triton is published only for Linux with CUDA. On machines without it,
+plygate/_compat.py registers a small stand-in module before any vendored
+import so that the reference PyTorch path can run on CPU. This is PlyGate
+code outside the vendored tree; no further vendored file is changed.
+
 The orthotropic membrane energy, laminate bond scene, hybrid
 learned-transient + quasi-static L-BFGS solver, and every operating-envelope
-threshold encoded in plygate/envelope.py and plygate/certificate.py come from
+threshold encoded in plygate/envelope.py and plygate/drape_report.py come from
 the nedo-experiments research series (experiments 000-005) by the same
 copyright holder.
+
+The design screen (plygate/laminate/) is an independent implementation of
+classical laminate theory. The published results it is checked against are
+cited per benchmark in plygate/validation/benchmarks.py, and the material
+values in plygate/data/materials.yaml are cited per material. Those
+material values are published mean or typical values from public sources;
+they are not design allowables.

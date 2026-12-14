@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>extreme-anisotropy — OUT OF ENVELOPE</title><style>
+.note{color:var(--muted,#666);font-size:.9rem;margin:.4rem 0 .8rem}
+:root{--ink:#16202b;--muted:#5b6876;--line:#dde3ea;--bg:#f6f8fa;--card:#fff;
+--pass:#1a7f4b;--passbg:#e3f4ea;--marg:#8a5a00;--margbg:#fdf0d0;--fail:#b3261e;
+--failbg:#fbe4e2;--env:#3f4fb5;--envbg:#e6e9fa;--info:#4a5766;--infobg:#e9edf1}
+@media (prefers-color-scheme:dark){:root{--ink:#e6ebf0;--muted:#9aa7b5;--line:#2c3743;
+--bg:#11161c;--card:#19212a;--pass:#6fd39b;--passbg:#143524;--marg:#f0c267;
+--margbg:#3a2c0c;--fail:#ff9a92;--failbg:#431a17;--env:#aab4ff;--envbg:#1f2550;
+--info:#b6c1cd;--infobg:#232d38}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
+font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:28px 20px 60px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:30px 0 10px}
+.sub{color:var(--muted);margin:0 0 16px}
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;
+font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+.chip.big{font-size:15px;padding:6px 16px}
+.pass{color:var(--pass);background:var(--passbg)}.marginal{color:var(--marg);background:var(--margbg)}
+.fail,.error{color:var(--fail);background:var(--failbg)}.envelope{color:var(--env);background:var(--envbg)}
+.info{color:var(--info);background:var(--infobg)}
+.banner{border:1px solid var(--line);border-left:4px solid var(--marg);background:var(--card);
+padding:10px 14px;border-radius:6px;margin:16px 0;color:var(--muted);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:10px 0}
+ul.reasons{margin:8px 0 0;padding-left:20px}ul.reasons li{margin:4px 0}
+.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.figs img{width:100%;border:1px solid var(--line);border-radius:8px;background:#fff}
+.figs figcaption{color:var(--muted);font-size:13px}figure{margin:0}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;font-size:14px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere}
+footer{color:var(--muted);font-size:13px;margin-top:34px;border-top:1px solid var(--line);padding-top:12px}
+</style></head><body><div class='wrap'><h1>extreme-anisotropy</h1><p class='sub'>Drape preview · PlyGate screening report</p><p><span class='chip big envelope'>OUT OF ENVELOPE</span></p><div class='banner'>PlyGate is a preview-grade pre-screen that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. This screening report is NEVER FAA certification evidence.</div><h2>Why</h2><div class='card'><ul class='reasons'><li>fiber anisotropy E1/E2 = 100:1 exceeds the validated envelope of 50:1. Experiment 002: the learned optimizer&#x27;s advantage over classical methods collapses at 50-100:1, quasi-static settling fails, and a hard divergence cliff (NaN) sits between 100:1 and 1000:1 once the iteration budget exposes it. Experiment 005: the hybrid polish does not rescue 100:1 cheaply (L-BFGS caps at 60 it/step, ~6.8x cost, never meets tolerance). Above the cliff, under-resolved solves show ARTIFICIAL COMPLIANCE — the result looks plausible and is wrong. PlyGate refuses to pretend otherwise.</li></ul></div><h2>Envelope findings</h2><div class="tablewrap"><table><thead><tr><th>Severity</th><th>Check</th><th>Finding</th></tr></thead><tbody><tr><td><span class="chip fail">fail</span></td><td>anisotropy</td><td>fiber anisotropy E1/E2 = 100:1 exceeds the validated envelope of 50:1. Experiment 002: the learned optimizer&#x27;s advantage over classical methods collapses at 50-100:1, quasi-static settling fails, and a hard divergence cliff (NaN) sits between 100:1 and 1000:1 once the iteration budget exposes it. Experiment 005: the hybrid polish does not rescue 100:1 cheaply (L-BFGS caps at 60 it/step, ~6.8x cost, never meets tolerance). Above the cliff, under-resolved solves show ARTIFICIAL COMPLIANCE — the result looks plausible and is wrong. PlyGate refuses to pretend otherwise.</td></tr></tbody></table></div><h2>Provenance</h2><div class='card'><dl class='kv'><dt>Run id</dt><dd class='mono'>275049e5a92e4cad9568a26f50439772</dd><dt>Created (UTC)</dt><dd class='mono'>2026-12-14T00:28:00Z</dd><dt>PlyGate</dt><dd class='mono'>0.2.0 (commit b72619308ece-dirty)</dd><dt>Config file</dt><dd class='mono'>extreme-anisotropy.yaml · sha256 f01f8a5d8285bce6bf32d880c78a14300e7e88a15c086972e6ccd4102a965a8c</dd><dt>Python / platform</dt><dd class='mono'>3.13.18 · Darwin arm64</dd><dt>Packages</dt><dd class='mono'>numpy 2.5.5, scipy 1.18.1, PyYAML 6.0.4, torch 2.15.0, warp-lang 1.20.1</dd></dl></div><footer>Schema 2.0 · the full data is in <code>screening_report.json</code> next to this file.</footer></div></body></html>
