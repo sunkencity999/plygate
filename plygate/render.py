@@ -6,6 +6,8 @@ its true separation from the bottom ply and coloured by interlayer gap (the
 visualization convention from nedo-experiments 004/005).
 """
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -81,3 +83,43 @@ def render_frames(out_dir, height, n_plies):
             plot.close()
             written.append(path)
     return written
+
+
+class RenderUnavailable(RuntimeError):
+    """The frames could not be drawn on this machine."""
+
+
+def render_frames_isolated(out_dir, height, n_plies, timeout=600):
+    """Render the frames in a child process and return the files written.
+
+    On a machine with no usable OpenGL (a Windows server with no GPU, for
+    example) VTK does not raise a Python exception: it ends the process with an
+    access violation.  Drawing in a child keeps that from taking the run, its
+    report and its exit code down with it.
+    """
+    out_dir = Path(out_dir)
+    for name in ("before.png", "after.png"):       # never leave frames of an older run
+        (out_dir / name).unlink(missing_ok=True)
+    cmd = [sys.executable, "-m", "plygate.render", str(out_dir), repr(float(height)),
+           str(int(n_plies))]
+    env = {**os.environ, "PYVISTA_OFF_SCREEN": "true"}
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+                              env=env, encoding="utf-8", errors="replace")
+    except subprocess.TimeoutExpired:
+        raise RenderUnavailable(f"the renderer did not finish in {timeout} s") from None
+    written = [out_dir / n for n in ("before.png", "after.png") if (out_dir / n).exists()]
+    if proc.returncode != 0 or len(written) < 2:
+        for path in written:                        # a half-drawn pair helps nobody
+            path.unlink(missing_ok=True)
+        lines = [ln for ln in (proc.stderr or "").strip().splitlines() if ln.strip()]
+        detail = f": {lines[-1][:200]}" if lines else ""
+        raise RenderUnavailable(
+            f"the renderer stopped with code {proc.returncode}, which usually means "
+            f"this machine has no usable OpenGL{detail}")
+    return written
+
+
+if __name__ == "__main__":
+    for _path in render_frames(sys.argv[1], float(sys.argv[2]), int(sys.argv[3])):
+        print(_path)

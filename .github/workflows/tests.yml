@@ -35,6 +35,11 @@ jobs:
         run: |
           # GitHub runs bash with -e: capture the exit code instead of aborting on it
           code=0
-          plygate drape configs/smoke.yaml --out results --no-render || code=$?
-          # the smoke config is off the validated mesh: MARGINAL (2) is expected
-          if [[ $code -ne 2 && $code -ne 0 ]]; then exit 1; fi
+          plygate drape configs/smoke.yaml --out results || code=$?
+          # the smoke config is off the validated mesh: MARGINAL (2) is expected.
+          # Pictures are attempted on purpose: a CI machine may have no OpenGL, and
+          # the run must still end with its verdict's exit code, not a crash.
+          if [[ $code -ne 2 && $code -ne 0 ]]; then echo "exit code $code"; exit 1; fi
+          test -f results/smoke/screening_report.json
+          test -f results/smoke/report.html
+          if [[ -f results/smoke/after.png ]]; then echo "pictures: drawn"; else echo "pictures: not available on this machine"; fi
