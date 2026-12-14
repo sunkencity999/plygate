@@ -5,10 +5,10 @@
   "disclaimer": "PlyGate is a preview-grade pre-screen that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. This screening report is NEVER FAA certification evidence.",
   "config_name": "hybrid-rescue",
   "provenance": {
-    "run_id": "d918f5c58a754d14a9362513018dcf31",
-    "created_utc": "2026-12-14T00:40:26Z",
+    "run_id": "14ab576cc338421a86635abb2dd71453",
+    "created_utc": "2026-12-14T02:14:20Z",
     "plygate_version": "0.2.0",
-    "git_commit": "b72619308ece-dirty",
+    "git_commit": "6e13eb5059a2",
     "python": "3.13.18",
     "platform": "Darwin arm64",
     "packages": {
@@ -107,7 +107,7 @@
       "elastic_change_J": -0.00028991584258619696,
       "distance_rms_m": 0.00011758445907616988,
       "distance_max_m": 0.0004610647156368941,
-      "wallclock_s": 1.14,
+      "wallclock_s": 1.16,
       "note": "New in 0.2 and characterized on the validated scene only: the settled state is kicked by a small random displacement and the polish must bring it back. It can lower a verdict to MARGINAL but never to FAIL."
     },
     "fixed_point": {
@@ -137,7 +137,7 @@
   ],
   "exit_code": 0,
   "runtime": {
-    "wallclock_s": 126.92,
+    "wallclock_s": 127.66,
     "environment": {
       "device": "cpu",
       "torch": "2.15.0",

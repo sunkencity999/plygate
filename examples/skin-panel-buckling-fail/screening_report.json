@@ -5,10 +5,10 @@
   "disclaimer": "PlyGate is a preview-grade pre-screen that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. This screening report is NEVER FAA certification evidence.",
   "config_name": "skin-panel-buckling-fail",
   "provenance": {
-    "run_id": "1fd554a69456409a96dcd5b8a027a2ea",
-    "created_utc": "2026-12-14T00:25:50Z",
+    "run_id": "3a671d74246f4b1289c0705e289f349b",
+    "created_utc": "2026-12-14T01:59:39Z",
     "plygate_version": "0.2.0",
-    "git_commit": "b72619308ece-dirty",
+    "git_commit": "6e13eb5059a2",
     "python": "3.13.18",
     "platform": "Darwin arm64",
     "packages": {
@@ -209,13 +209,7 @@
   },
   "envelope": {
     "status": "ok",
-    "findings": [
-      {
-        "severity": "info",
-        "check": "compression_strength",
-        "message": "a load case is governed by fiber compression and no strength_knockdown is set. With mean lamina strengths, first-ply failure exceeded the measured compression strength of two of three public IM7/8552 laminates by 7 to 8% (validation benchmark 'strength-vs-tests'): apply the knockdown or design strain cutoff your stress group uses"
-      }
-    ]
+    "findings": []
   },
   "checks": {
     "design_rules": {

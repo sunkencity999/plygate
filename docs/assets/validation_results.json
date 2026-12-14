@@ -1,10 +1,10 @@
 {
   "plygate_version": "0.2.0",
   "provenance": {
-    "run_id": "052fc5907cab49378de51e3e92c90969",
-    "created_utc": "2026-12-14T01:59:21Z",
+    "run_id": "9fee811fde384cec996d0bb900c56a5b",
+    "created_utc": "2026-12-14T02:14:41Z",
     "plygate_version": "0.2.0",
-    "git_commit": "b72619308ece-dirty",
+    "git_commit": "6e13eb5059a2",
     "python": "3.13.18",
     "platform": "Darwin arm64",
     "packages": {

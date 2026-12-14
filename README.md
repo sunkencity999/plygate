@@ -88,7 +88,7 @@ plygate validate --summary  # should end with VALIDATION: PASS
 
 | Platform | Design screen | Drape preview |
 |---|---|---|
-| macOS, Apple silicon | Works, tested for v0.2 | Works on CPU. Measured for v0.2 on an M4 Max: 127 s for the full PASS demos |
+| macOS, Apple silicon | Works, tested for v0.2 | Works on CPU. Measured for v0.2 on an M4 Max: about 130 s for the full PASS demos |
 | Linux + NVIDIA GPU | Works | Reference platform for v0.1 (about 10 s per demo on an RTX 5090). The v0.2 changes have not been re-run on GPU |
 | Linux, CPU only | Works | 17 minutes for the full demo on a 24-core x86 machine (v0.1 measurement) |
 | Windows | Expected to work, untested | Untested. WSL2 behaves like Linux |

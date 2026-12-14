@@ -5,10 +5,10 @@
   "disclaimer": "PlyGate is a preview-grade pre-screen that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. This screening report is NEVER FAA certification evidence.",
   "config_name": "thick-fitting-out-of-range",
   "provenance": {
-    "run_id": "61be57bb11734d839f6197edd529d02e",
-    "created_utc": "2026-12-14T00:25:50Z",
+    "run_id": "615be7dd89974e848c29fa6ec239ea94",
+    "created_utc": "2026-12-14T01:59:39Z",
     "plygate_version": "0.2.0",
-    "git_commit": "b72619308ece-dirty",
+    "git_commit": "6e13eb5059a2",
     "python": "3.13.18",
     "platform": "Darwin arm64",
     "packages": {

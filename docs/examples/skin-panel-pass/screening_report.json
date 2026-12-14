@@ -5,10 +5,10 @@
   "disclaimer": "PlyGate is a preview-grade pre-screen that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. This screening report is NEVER FAA certification evidence.",
   "config_name": "skin-panel-pass",
   "provenance": {
-    "run_id": "fe3d7aae10a14f0faeda5d99fda26edd",
-    "created_utc": "2026-12-14T00:25:50Z",
+    "run_id": "c414fb4b3970442e8d112125072ba9c8",
+    "created_utc": "2026-12-14T01:59:39Z",
     "plygate_version": "0.2.0",
-    "git_commit": "b72619308ece-dirty",
+    "git_commit": "6e13eb5059a2",
     "python": "3.13.18",
     "platform": "Darwin arm64",
     "packages": {
@@ -219,13 +219,7 @@
   },
   "envelope": {
     "status": "ok",
-    "findings": [
-      {
-        "severity": "info",
-        "check": "compression_strength",
-        "message": "a load case is governed by fiber compression and no strength_knockdown is set. With mean lamina strengths, first-ply failure exceeded the measured compression strength of two of three public IM7/8552 laminates by 7 to 8% (validation benchmark 'strength-vs-tests'): apply the knockdown or design strain cutoff your stress group uses"
-      }
-    ]
+    "findings": []
   },
   "checks": {
     "design_rules": {
