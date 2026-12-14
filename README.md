@@ -93,7 +93,7 @@ plygate validate --summary  # should end with VALIDATION: PASS
 | macOS, Apple silicon | Works, tested for v0.2 | Works on CPU. Measured for v0.2 on an M4 Max: about 130 s for the full PASS demos |
 | Linux + NVIDIA GPU | Works | Reference platform for v0.1 (about 10 s per demo on an RTX 5090). The v0.2 changes have not been re-run on GPU |
 | Linux, CPU only | Works | 17 minutes for the full demo on a 24-core x86 machine (v0.1 measurement) |
-| Windows | Expected to work, untested | Untested. WSL2 behaves like Linux |
+| Windows | Works: the tests and the validation suite pass in CI on Windows Server | A small CPU solve passes in CI. The full examples have not been run on Windows; install with the `pip` steps above. WSL2 behaves like Linux |
 
 Version 0.1 crashed on import on macOS and native Windows because the vendored
 solver imports `triton`, which only exists for Linux with CUDA. Version 0.2

@@ -86,7 +86,8 @@
 
 ### Not verified in this release
 - The drape preview on an NVIDIA GPU (last run for 0.1).
-- Anything on Windows. The CI workflow is configured and has not yet run.
+- The full drape examples on Windows. CI runs the tests, the validation
+  suite and a small CPU drape solve on Windows, macOS and Linux, and all pass.
 - The interactive pages in Safari and Firefox. They were checked in Chrome,
   in light and dark themes and at a narrow width.
 - Agreement with Joby validated FEA or test results. No such comparison has

@@ -143,7 +143,7 @@ plygate screen configs/screen/skin-panel-pass.yaml --out results/</pre>
       <tr><td>Linux + NVIDIA GPU</td><td class="ok">Works</td><td>Reference platform for v0.1 (about 10 s per demo on an RTX 5090). The v0.2 changes have not been re-run on GPU yet.</td></tr>
       <tr><td>macOS, Apple silicon</td><td class="ok">Works, tested</td><td class="ok">Works on CPU. Measured for v0.2 on an M4 Max: about 2 minutes for the full demo.</td></tr>
       <tr><td>Linux, CPU only</td><td class="ok">Works</td><td>Works, slow: 17 minutes for the full demo on a 24-core x86 machine (measured for v0.1).</td></tr>
-      <tr><td>Windows</td><td class="meh">Expected, untested</td><td class="meh">Untested. WSL2 behaves like Linux.</td></tr>
+      <tr><td>Windows</td><td class="ok">Works: tests and validation suite pass in CI</td><td class="meh">A small CPU solve passes in CI. The full examples have not been run on Windows. WSL2 behaves like Linux.</td></tr>
     </tbody>
   </table></div>
   <p>Version 0.1 crashed on import on macOS and native Windows because of a GPU-only dependency. Version 0.2 removes that dependency from the import path, and the installer now runs a real solve instead of checking <code>--help</code>.</p>
