@@ -1,0 +1,1067 @@
+{
+  "schema_version": "2.0",
+  "report_type": "plygate.screening_report",
+  "kind": "design_screen",
+  "disclaimer": "PlyGate is a preview-grade pre-screen that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. This screening report is NEVER FAA certification evidence.",
+  "config_name": "wing-skin-loads-table",
+  "provenance": {
+    "run_id": "5acfe37e56ff48d1b404a68e4c2bec67",
+    "created_utc": "2026-12-14T04:38:54Z",
+    "plygate_version": "0.3.0",
+    "git_commit": "3271318e3a5b",
+    "python": "3.13.18",
+    "platform": "Darwin arm64",
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.17.1",
+      "PyYAML": "6.0.4"
+    },
+    "config_file": "wing-skin-loads-table.yaml",
+    "config_sha256": "a3d9b023ad95f83df630f77907c9b97b49619daa6f5b819835f48342079dda46"
+  },
+  "config": {
+    "name": "wing-skin-loads-table",
+    "layup": "[45/-45/0/90]2s",
+    "stacking_sequence_deg": [
+      45.0,
+      -45.0,
+      0.0,
+      90.0,
+      45.0,
+      -45.0,
+      0.0,
+      90.0,
+      90.0,
+      0.0,
+      -45.0,
+      45.0,
+      90.0,
+      0.0,
+      -45.0,
+      45.0
+    ],
+    "ply_thickness_mm": [
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829
+    ],
+    "ply_material": [
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552"
+    ],
+    "materials": {
+      "IM7/8552": {
+        "name": "IM7/8552",
+        "e1_gpa": 158.5,
+        "e2_gpa": 8.96,
+        "g12_gpa": 4.69,
+        "nu12": 0.316,
+        "ply_thickness_mm": 0.1829,
+        "xt_mpa": 2501.0,
+        "xc_mpa": 1716.0,
+        "yt_mpa": 64.1,
+        "yc_mpa": 285.7,
+        "s12_mpa": 91.1,
+        "density_kg_m3": 1580.0,
+        "description": "Hexcel IM7/8552 unidirectional tape, NCAMP qualification data, mean values; room temperature dry, with cold-dry and hot-wet conditions",
+        "source": "NCAMP NCP-RP-2009-028 Rev B (2019), Hexcel 8552 IM7 Unidirectional Prepreg statistical analysis report, Tables 3-1, 3-3 and Section 4 (approved for public release). https://www.wichita.edu/industry_and_defense/NIAR/Documents/NCP-RP-2009-028-Rev-B-HEXCEL-8552-IM7-Uni-SAR-4-16-2019.pdf",
+        "basis": "RTD (70 F) MEAN values, normalized to 0.0072 in ply thickness. Not B-basis: see IM7/8552-B-basis.",
+        "alpha1_per_c": null,
+        "alpha2_per_c": null,
+        "condition": "RTD",
+        "temperature_c": 21.1,
+        "design_strain_microstrain": null,
+        "conditions_available": [
+          "RTD",
+          "CTD",
+          "ETW"
+        ]
+      }
+    },
+    "materials_by_condition": {
+      "RTD": {
+        "IM7/8552": {
+          "name": "IM7/8552",
+          "e1_gpa": 158.5,
+          "e2_gpa": 8.96,
+          "g12_gpa": 4.69,
+          "nu12": 0.316,
+          "ply_thickness_mm": 0.1829,
+          "xt_mpa": 2501.0,
+          "xc_mpa": 1716.0,
+          "yt_mpa": 64.1,
+          "yc_mpa": 285.7,
+          "s12_mpa": 91.1,
+          "density_kg_m3": 1580.0,
+          "description": "Hexcel IM7/8552 unidirectional tape, NCAMP qualification data, mean values; room temperature dry, with cold-dry and hot-wet conditions",
+          "source": "NCAMP NCP-RP-2009-028 Rev B (2019), Hexcel 8552 IM7 Unidirectional Prepreg statistical analysis report, Tables 3-1, 3-3 and Section 4 (approved for public release). https://www.wichita.edu/industry_and_defense/NIAR/Documents/NCP-RP-2009-028-Rev-B-HEXCEL-8552-IM7-Uni-SAR-4-16-2019.pdf",
+          "basis": "RTD (70 F) MEAN values, normalized to 0.0072 in ply thickness. Not B-basis: see IM7/8552-B-basis.",
+          "alpha1_per_c": null,
+          "alpha2_per_c": null,
+          "condition": "RTD",
+          "temperature_c": 21.1,
+          "design_strain_microstrain": null,
+          "conditions_available": [
+            "RTD",
+            "CTD",
+            "ETW"
+          ]
+        }
+      },
+      "ETW": {
+        "IM7/8552": {
+          "name": "IM7/8552",
+          "e1_gpa": 165.5,
+          "e2_gpa": 5.58,
+          "g12_gpa": 2.14,
+          "nu12": 0.393,
+          "ply_thickness_mm": 0.1829,
+          "xt_mpa": 2299.0,
+          "xc_mpa": 1193.0,
+          "yt_mpa": 24.1,
+          "yc_mpa": 131.1,
+          "s12_mpa": 38.2,
+          "density_kg_m3": 1580.0,
+          "description": "elevated temperature wet, 250 F, conditioned to equilibrium at 160 F and 85% relative humidity",
+          "source": "NCAMP NCP-RP-2009-028 Rev B (2019), Hexcel 8552 IM7 Unidirectional Prepreg statistical analysis report, Tables 3-1, 3-3 and Section 4 (approved for public release). https://www.wichita.edu/industry_and_defense/NIAR/Documents/NCP-RP-2009-028-Rev-B-HEXCEL-8552-IM7-Uni-SAR-4-16-2019.pdf",
+          "basis": "ETW (250 F, wet) MEAN values. 250 F is 71 F below the wet glass transition the report gives (321 F).",
+          "alpha1_per_c": null,
+          "alpha2_per_c": null,
+          "condition": "ETW",
+          "temperature_c": 121.1,
+          "design_strain_microstrain": null,
+          "conditions_available": [
+            "RTD",
+            "CTD",
+            "ETW"
+          ]
+        }
+      },
+      "CTD": {
+        "IM7/8552": {
+          "name": "IM7/8552",
+          "e1_gpa": 155.6,
+          "e2_gpa": 10.07,
+          "g12_gpa": 5.93,
+          "nu12": 0.27,
+          "ply_thickness_mm": 0.1829,
+          "xt_mpa": 2464.0,
+          "xc_mpa": 2044.0,
+          "yt_mpa": 66.2,
+          "yc_mpa": 381.3,
+          "s12_mpa": 114.2,
+          "density_kg_m3": 1580.0,
+          "description": "cold temperature dry, -65 F",
+          "source": "NCAMP NCP-RP-2009-028 Rev B (2019), Hexcel 8552 IM7 Unidirectional Prepreg statistical analysis report, Tables 3-1, 3-3 and Section 4 (approved for public release). https://www.wichita.edu/industry_and_defense/NIAR/Documents/NCP-RP-2009-028-Rev-B-HEXCEL-8552-IM7-Uni-SAR-4-16-2019.pdf",
+          "basis": "CTD (-65 F) MEAN values. Shear strength is the maximum shear stress, because no CTD specimen reached 5% strain.",
+          "alpha1_per_c": null,
+          "alpha2_per_c": null,
+          "condition": "CTD",
+          "temperature_c": -53.9,
+          "design_strain_microstrain": null,
+          "conditions_available": [
+            "RTD",
+            "CTD",
+            "ETW"
+          ]
+        }
+      }
+    },
+    "panel_mm": {
+      "a": 600.0,
+      "b": 200.0,
+      "edges": "simply_supported"
+    },
+    "loads": [
+      {
+        "name": "LC101 pull-up 2.5 g",
+        "type": "limit",
+        "nx": -52.0,
+        "ny": -4.0,
+        "nxy": 14.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0,
+        "qx": 0.0,
+        "qy": 0.0,
+        "condition": "RTD"
+      },
+      {
+        "name": "LC102 push-over -1 g",
+        "type": "limit",
+        "nx": 38.0,
+        "ny": 2.0,
+        "nxy": -9.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0,
+        "qx": 0.0,
+        "qy": 0.0,
+        "condition": "RTD"
+      },
+      {
+        "name": "LC103 gust up",
+        "type": "limit",
+        "nx": -44.0,
+        "ny": -6.0,
+        "nxy": 22.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0,
+        "qx": 0.0,
+        "qy": 0.0,
+        "condition": "RTD"
+      },
+      {
+        "name": "LC104 roll",
+        "type": "limit",
+        "nx": -18.0,
+        "ny": 0.0,
+        "nxy": 31.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0,
+        "qx": 0.0,
+        "qy": 0.0,
+        "condition": "RTD"
+      },
+      {
+        "name": "LC201 pull-up 2.5 g hot wet",
+        "type": "limit",
+        "nx": -52.0,
+        "ny": -4.0,
+        "nxy": 14.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0,
+        "qx": 0.0,
+        "qy": 0.0,
+        "condition": "ETW"
+      },
+      {
+        "name": "LC203 gust up hot wet",
+        "type": "limit",
+        "nx": -44.0,
+        "ny": -6.0,
+        "nxy": 22.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0,
+        "qx": 0.0,
+        "qy": 0.0,
+        "condition": "ETW"
+      },
+      {
+        "name": "LC204 roll hot wet",
+        "type": "limit",
+        "nx": -18.0,
+        "ny": 0.0,
+        "nxy": 31.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0,
+        "qx": 0.0,
+        "qy": 0.0,
+        "condition": "ETW"
+      },
+      {
+        "name": "LC301 pull-up 2.5 g cold",
+        "type": "limit",
+        "nx": -52.0,
+        "ny": -4.0,
+        "nxy": 14.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0,
+        "qx": 0.0,
+        "qy": 0.0,
+        "condition": "CTD"
+      },
+      {
+        "name": "LC901 crash landing",
+        "type": "ultimate",
+        "nx": -70.0,
+        "ny": 0.0,
+        "nxy": 0.0,
+        "mx": 1.5,
+        "my": 0.0,
+        "mxy": 0.0,
+        "qx": 0.0,
+        "qy": 0.0,
+        "condition": "RTD"
+      }
+    ],
+    "loads_file": {
+      "file": "wing-skin-loads.csv",
+      "sha256": "a0b946c445165d4fc35b45de00bc25f2dcdd06cd05f26b55c6906da71cf42d22",
+      "units": "N/mm and N",
+      "panel": "wing-skin-loads-table",
+      "rows_used": 9,
+      "rows_in_file": 11
+    },
+    "condition": null,
+    "sandwich": null,
+    "stiffened": null,
+    "thermal": null,
+    "criteria": {
+      "failure": "tsai_wu",
+      "factor_of_safety": 1.5,
+      "buckling_factor_of_safety": 1.5,
+      "strength_knockdown": 1.0,
+      "marginal_margin": 0.1,
+      "matrix_failure": "fail",
+      "design_strain_microstrain": null
+    },
+    "rules": {
+      "symmetric": "marginal",
+      "balanced": "marginal",
+      "ten_percent": "marginal",
+      "max_contiguous": "marginal",
+      "max_percent": "info",
+      "outer_plies_45": "info",
+      "angle_step": "off",
+      "min_percent": 10.0,
+      "max_percent_limit": 60.0,
+      "max_contiguous_plies": 4,
+      "max_angle_step_deg": 45.0
+    },
+    "notes": ""
+  },
+  "laminate": {
+    "ply_count": 16,
+    "thickness_mm": 2.9264,
+    "stacking_sequence": "45/-45/0/90/45/-45/0/90_2/0/-45/45/90/0/-45/45",
+    "percent_by_angle": {
+      "-45": 25.0,
+      "0": 25.0,
+      "45": 25.0,
+      "90": 25.0
+    },
+    "areal_mass_kg_m2": 4.6237,
+    "engineering_constants": {
+      "Ex_gpa": 59.6502,
+      "Ey_gpa": 59.6502,
+      "Gxy_gpa": 22.6845,
+      "nuxy": 0.3148,
+      "Ex_flexural_gpa": 50.5387,
+      "Ey_flexural_gpa": 42.2004
+    },
+    "A_N_per_mm": [
+      [
+        193759.442,
+        60991.756,
+        0.0
+      ],
+      [
+        60991.756,
+        193759.442,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        66383.843
+      ]
+    ],
+    "B_N": [
+      [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "D_N_mm": [
+      [
+        135225.886,
+        57619.424,
+        9201.465
+      ],
+      [
+        57619.424,
+        113142.371,
+        9201.465
+      ],
+      [
+        9201.465,
+        9201.465,
+        61467.494
+      ]
+    ],
+    "condition": "RTD",
+    "by_condition": {
+      "RTD": {
+        "Ex_gpa": 59.6502,
+        "Ey_gpa": 59.6502,
+        "Gxy_gpa": 22.6845,
+        "nuxy": 0.3148,
+        "Ex_flexural_gpa": 50.5387,
+        "Ey_flexural_gpa": 42.2004
+      },
+      "ETW": {
+        "Ex_gpa": 58.7375,
+        "Ey_gpa": 58.7375,
+        "Gxy_gpa": 22.0158,
+        "nuxy": 0.334,
+        "Ex_flexural_gpa": 47.7052,
+        "Ey_flexural_gpa": 39.2211
+      },
+      "CTD": {
+        "Ex_gpa": 60.0803,
+        "Ey_gpa": 60.0803,
+        "Gxy_gpa": 23.089,
+        "nuxy": 0.3011,
+        "Ex_flexural_gpa": 51.8891,
+        "Ey_flexural_gpa": 43.5734
+      }
+    }
+  },
+  "envelope": {
+    "status": "ok",
+    "findings": []
+  },
+  "checks": {
+    "design_rules": {
+      "status": "pass",
+      "rules": [
+        {
+          "id": "symmetric",
+          "status": "pass",
+          "message": "symmetric about the midplane",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 1",
+          "data": {
+            "b_coupling_ratio": 2.566395547007894e-17
+          }
+        },
+        {
+          "id": "balanced",
+          "status": "pass",
+          "message": "balanced: every +\u03b8 ply has a -\u03b8 partner",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 2",
+          "data": {
+            "a16_over_a11": 0.0,
+            "a26_over_a22": 3.845273563527118e-17
+          }
+        },
+        {
+          "id": "ten_percent",
+          "status": "pass",
+          "message": "at least 10% of plies in each of 0, +45, -45 and 90",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(2) and A-18; Bailie et al. Guideline 4",
+          "data": {
+            "percent_by_direction": {
+              "0": 25.0,
+              "45": 25.0,
+              "-45": 25.0,
+              "90": 25.0
+            },
+            "min_percent": 10.0
+          }
+        },
+        {
+          "id": "max_contiguous",
+          "status": "pass",
+          "message": "no more than 4 adjacent plies of one orientation (longest run: 2)",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(3) and A-21; Bailie et al. Guideline 13",
+          "data": {
+            "longest_run": 2,
+            "angle_deg": 90.0,
+            "limit": 4
+          }
+        },
+        {
+          "id": "max_percent",
+          "status": "pass",
+          "message": "no more than 60% of plies in any one direction (largest: 25.0% at -45\u00b0)",
+          "source": "Bailie et al. Guideline 17",
+          "data": {
+            "largest_share_percent": 25.0,
+            "angle_deg": -45.0,
+            "limit": 60.0
+          }
+        },
+        {
+          "id": "outer_plies_45",
+          "status": "pass",
+          "message": "\u00b145 plies on both outer surfaces",
+          "source": "MIL-HDBK-17-3F A-24; Bailie et al. Guideline 7",
+          "data": {
+            "bottom_deg": 45.0,
+            "top_deg": 45.0
+          }
+        }
+      ]
+    },
+    "strength": {
+      "status": "pass",
+      "criterion": "tsai_wu",
+      "strength_knockdown": 1.0,
+      "matrix_failure": "fail",
+      "load_case_count": 9,
+      "governing": {
+        "name": "LC204 roll hot wet",
+        "margin_of_safety": 10.6379,
+        "status": "pass"
+      },
+      "load_cases": [
+        {
+          "name": "LC101 pull-up 2.5 g",
+          "type": "limit",
+          "condition": "RTD",
+          "status": "pass",
+          "factor_of_safety": 1.5,
+          "strength_ratio": 36.4338,
+          "margin_of_safety": 23.2892,
+          "fiber_strength_ratio": 37.1974,
+          "fiber_margin_of_safety": 23.7983,
+          "critical": {
+            "ply": 14,
+            "angle_deg": 0.0,
+            "location": "bottom",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "fiber",
+            "stress_12_mpa": [
+              -46.132,
+              -0.189,
+              0.989
+            ],
+            "strain_12_microstrain": [
+              -290.7,
+              70.9,
+              210.9
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 36.4338,
+            "max_stress": 37.1974,
+            "max_strain": 37.2457,
+            "tsai_hill": 34.5427,
+            "hashin": 37.1974
+          },
+          "midplane_strain_microstrain": [
+            -290.68,
+            70.86,
+            210.89
+          ],
+          "curvature_per_m": [
+            -0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "LC102 push-over -1 g",
+          "type": "limit",
+          "condition": "RTD",
+          "status": "pass",
+          "factor_of_safety": 1.5,
+          "strength_ratio": 31.2712,
+          "margin_of_safety": 19.8475,
+          "fiber_strength_ratio": 73.6405,
+          "fiber_margin_of_safety": 48.0936,
+          "critical": {
+            "ply": 13,
+            "angle_deg": 90.0,
+            "location": "bottom",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "matrix",
+            "stress_12_mpa": [
+              -8.487,
+              1.767,
+              0.636
+            ],
+            "strain_12_microstrain": [
+              -57.1,
+              214.1,
+              135.6
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 31.2712,
+            "max_stress": 36.2848,
+            "max_strain": 33.417,
+            "tsai_hill": 34.5484,
+            "hashin": 35.1743
+          },
+          "midplane_strain_microstrain": [
+            214.08,
+            -57.07,
+            -135.58
+          ],
+          "curvature_per_m": [
+            0.0,
+            -0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "LC103 gust up",
+          "type": "limit",
+          "condition": "RTD",
+          "status": "pass",
+          "factor_of_safety": 1.5,
+          "strength_ratio": 36.0383,
+          "margin_of_safety": 23.0255,
+          "fiber_strength_ratio": 40.9905,
+          "fiber_margin_of_safety": 26.327,
+          "critical": {
+            "ply": 11,
+            "angle_deg": -45.0,
+            "location": "bottom",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "fiber",
+            "stress_12_mpa": [
+              -41.863,
+              -0.142,
+              -1.342
+            ],
+            "strain_12_microstrain": [
+              -263.8,
+              67.6,
+              -286.2
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 36.0383,
+            "max_stress": 40.9905,
+            "max_strain": 41.0347,
+            "tsai_hill": 35.1256,
+            "hashin": 40.9905
+          },
+          "midplane_strain_microstrain": [
+            -241.24,
+            44.97,
+            331.41
+          ],
+          "curvature_per_m": [
+            -0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "LC104 roll",
+          "type": "limit",
+          "condition": "RTD",
+          "status": "pass",
+          "factor_of_safety": 1.5,
+          "strength_ratio": 26.3774,
+          "margin_of_safety": 16.5849,
+          "fiber_strength_ratio": 40.5813,
+          "fiber_margin_of_safety": 26.0542,
+          "critical": {
+            "ply": 6,
+            "angle_deg": -45.0,
+            "location": "bottom",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "fiber",
+            "stress_12_mpa": [
+              -42.285,
+              1.02,
+              -0.636
+            ],
+            "strain_12_microstrain": [
+              -268.8,
+              198.2,
+              -135.6
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 26.3774,
+            "max_stress": 40.5813,
+            "max_strain": 36.1019,
+            "tsai_hill": 32.8997,
+            "hashin": 40.5813
+          },
+          "midplane_strain_microstrain": [
+            -103.12,
+            32.46,
+            466.98
+          ],
+          "curvature_per_m": [
+            -0.0,
+            -0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "LC201 pull-up 2.5 g hot wet",
+          "type": "limit",
+          "condition": "ETW",
+          "status": "pass",
+          "factor_of_safety": 1.5,
+          "strength_ratio": 26.867,
+          "margin_of_safety": 16.9113,
+          "fiber_strength_ratio": 24.4143,
+          "fiber_margin_of_safety": 15.2762,
+          "critical": {
+            "ply": 14,
+            "angle_deg": 0.0,
+            "location": "top",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "fiber",
+            "stress_12_mpa": [
+              -48.865,
+              -0.214,
+              0.465
+            ],
+            "strain_12_microstrain": [
+              -294.7,
+              77.8,
+              217.3
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 26.867,
+            "max_stress": 24.4143,
+            "max_strain": 24.4563,
+            "tsai_hill": 23.4327,
+            "hashin": 24.4143
+          },
+          "midplane_strain_microstrain": [
+            -294.75,
+            77.77,
+            217.3
+          ],
+          "curvature_per_m": [
+            -0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "LC203 gust up hot wet",
+          "type": "limit",
+          "condition": "ETW",
+          "status": "pass",
+          "factor_of_safety": 1.5,
+          "strength_ratio": 27.1545,
+          "margin_of_safety": 17.103,
+          "fiber_strength_ratio": 26.8953,
+          "fiber_margin_of_safety": 16.9302,
+          "critical": {
+            "ply": 11,
+            "angle_deg": -45.0,
+            "location": "bottom",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "fiber",
+            "stress_12_mpa": [
+              -44.357,
+              -0.176,
+              -0.631
+            ],
+            "strain_12_microstrain": [
+              -267.6,
+              73.9,
+              -294.9
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 27.1545,
+            "max_stress": 26.8953,
+            "max_strain": 26.9372,
+            "tsai_hill": 24.6056,
+            "hashin": 26.8953
+          },
+          "midplane_strain_microstrain": [
+            -244.32,
+            50.59,
+            341.47
+          ],
+          "curvature_per_m": [
+            -0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "LC204 roll hot wet",
+          "type": "limit",
+          "condition": "ETW",
+          "status": "pass",
+          "factor_of_safety": 1.5,
+          "strength_ratio": 17.4568,
+          "margin_of_safety": 10.6379,
+          "fiber_strength_ratio": 26.2933,
+          "fiber_margin_of_safety": 16.5289,
+          "critical": {
+            "ply": 15,
+            "angle_deg": -45.0,
+            "location": "bottom",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "fiber",
+            "stress_12_mpa": [
+              -45.373,
+              0.547,
+              -0.299
+            ],
+            "strain_12_microstrain": [
+              -275.5,
+              205.7,
+              -139.7
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 17.4568,
+            "max_stress": 26.2933,
+            "max_strain": 20.9956,
+            "tsai_hill": 22.1423,
+            "hashin": 26.2933
+          },
+          "midplane_strain_microstrain": [
+            -104.72,
+            34.97,
+            481.16
+          ],
+          "curvature_per_m": [
+            -0.0,
+            0.0,
+            -0.0
+          ]
+        },
+        {
+          "name": "LC301 pull-up 2.5 g cold",
+          "type": "limit",
+          "condition": "CTD",
+          "status": "pass",
+          "factor_of_safety": 1.5,
+          "strength_ratio": 42.379,
+          "margin_of_safety": 27.2527,
+          "fiber_strength_ratio": 45.4361,
+          "fiber_margin_of_safety": 29.2907,
+          "critical": {
+            "ply": 14,
+            "angle_deg": 0.0,
+            "location": "bottom",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "fiber",
+            "stress_12_mpa": [
+              -44.986,
+              -0.119,
+              1.229
+            ],
+            "strain_12_microstrain": [
+              -288.9,
+              66.3,
+              207.2
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 42.379,
+            "max_stress": 45.4361,
+            "max_strain": 45.4684,
+            "tsai_hill": 40.5416,
+            "hashin": 45.4361
+          },
+          "midplane_strain_microstrain": [
+            -288.91,
+            66.29,
+            207.2
+          ],
+          "curvature_per_m": [
+            -0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "LC901 crash landing",
+          "type": "ultimate",
+          "condition": "RTD",
+          "status": "pass",
+          "factor_of_safety": 1.0,
+          "strength_ratio": 25.831,
+          "margin_of_safety": 24.831,
+          "fiber_strength_ratio": 25.9903,
+          "fiber_margin_of_safety": 24.9903,
+          "critical": {
+            "ply": 3,
+            "angle_deg": 0.0,
+            "location": "bottom",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "fiber",
+            "stress_12_mpa": [
+              -66.025,
+              0.022,
+              0.005
+            ],
+            "strain_12_microstrain": [
+              -416.6,
+              134.1,
+              1.2
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 25.831,
+            "max_stress": 25.9903,
+            "max_strain": 25.9875,
+            "tsai_hill": 25.9849,
+            "hashin": 25.9903
+          },
+          "midplane_strain_microstrain": [
+            -401.01,
+            126.23,
+            -0.0
+          ],
+          "curvature_per_m": [
+            0.014212,
+            -0.007152,
+            -0.001057
+          ]
+        }
+      ]
+    },
+    "buckling": {
+      "span_to_thickness": 68.34,
+      "edges": "simply_supported",
+      "edges_description": "all four edges simply supported",
+      "method": "Rayleigh-Ritz, classical plate theory",
+      "bend_twist_parameters": {
+        "gamma": 0.0711,
+        "delta": 0.0778
+      },
+      "status": "pass",
+      "load_case_count": 9,
+      "governing": {
+        "name": "LC301 pull-up 2.5 g cold",
+        "margin_of_safety": 0.6673,
+        "status": "pass"
+      },
+      "load_cases": [
+        {
+          "name": "LC101 pull-up 2.5 g",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "condition": "RTD",
+          "status": "pass",
+          "load_factor": 2.5134,
+          "margin_of_safety": 0.6756
+        },
+        {
+          "name": "LC102 push-over -1 g",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "condition": "RTD",
+          "status": "pass",
+          "load_factor": 58140.1835,
+          "margin_of_safety": 38759.1224
+        },
+        {
+          "name": "LC103 gust up",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "condition": "RTD",
+          "status": "pass",
+          "load_factor": 2.5198,
+          "margin_of_safety": 0.6799
+        },
+        {
+          "name": "LC104 roll",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "condition": "RTD",
+          "status": "pass",
+          "load_factor": 4.15,
+          "margin_of_safety": 1.7666
+        },
+        {
+          "name": "LC201 pull-up 2.5 g hot wet",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "condition": "ETW",
+          "status": "pass",
+          "load_factor": 2.5254,
+          "margin_of_safety": 0.6836
+        },
+        {
+          "name": "LC203 gust up hot wet",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "condition": "ETW",
+          "status": "pass",
+          "load_factor": 2.5167,
+          "margin_of_safety": 0.6778
+        },
+        {
+          "name": "LC204 roll hot wet",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "condition": "ETW",
+          "status": "pass",
+          "load_factor": 4.1287,
+          "margin_of_safety": 1.7525
+        },
+        {
+          "name": "LC301 pull-up 2.5 g cold",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "condition": "CTD",
+          "status": "pass",
+          "load_factor": 2.5009,
+          "margin_of_safety": 0.6673
+        },
+        {
+          "name": "LC901 crash landing",
+          "type": "ultimate",
+          "factor_of_safety": 1.0,
+          "condition": "RTD",
+          "status": "pass",
+          "load_factor": 2.1328,
+          "margin_of_safety": 1.1328,
+          "note": "applied moments are ignored by the buckling check"
+        }
+      ]
+    }
+  },
+  "not_covered": [
+    "notches, holes and bolted joints (bearing, bypass, open-hole strength), except through the design strain cutoffs you supply",
+    "impact damage and damage tolerance, except through the design strain cutoffs you supply",
+    "moisture swelling, and any environment the material data has no condition for",
+    "ply drops and tapers (`plygate zones` applies the drop-off rules between zones; nothing computes the stresses there) and free-edge interlaminar stresses",
+    "curved panels, stiffener interaction and postbuckling",
+    "transverse shear and through-thickness stresses",
+    "fatigue, creep and manufacturing defects",
+    "progressive failure after the first ply fails"
+  ],
+  "verdict": "PASS",
+  "reasons": [
+    "all checks passed: layup design rules, first-ply failure (tsai-wu) for 9 load case(s), panel buckling"
+  ],
+  "exit_code": 0
+}

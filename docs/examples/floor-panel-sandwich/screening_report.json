@@ -1,0 +1,766 @@
+{
+  "schema_version": "2.0",
+  "report_type": "plygate.screening_report",
+  "kind": "design_screen",
+  "disclaimer": "PlyGate is a preview-grade pre-screen that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. This screening report is NEVER FAA certification evidence.",
+  "config_name": "floor-panel-sandwich",
+  "provenance": {
+    "run_id": "6c727117bc2d41739817da5c98ad281b",
+    "created_utc": "2026-12-14T04:38:52Z",
+    "plygate_version": "0.3.0",
+    "git_commit": "3271318e3a5b",
+    "python": "3.13.18",
+    "platform": "Darwin arm64",
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.17.1",
+      "PyYAML": "6.0.4"
+    },
+    "config_file": "floor-panel-sandwich.yaml",
+    "config_sha256": "607bec8fdee56ae1b9dd42a2b11418cb281fb0541195577a258c90b5ee967581"
+  },
+  "config": {
+    "name": "floor-panel-sandwich",
+    "layup": "[45/-45/0/90]",
+    "stacking_sequence_deg": [
+      45.0,
+      -45.0,
+      0.0,
+      90.0,
+      90.0,
+      0.0,
+      -45.0,
+      45.0
+    ],
+    "ply_thickness_mm": [
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829
+    ],
+    "ply_material": [
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552"
+    ],
+    "materials": {
+      "IM7/8552": {
+        "name": "IM7/8552",
+        "e1_gpa": 158.5,
+        "e2_gpa": 8.96,
+        "g12_gpa": 4.69,
+        "nu12": 0.316,
+        "ply_thickness_mm": 0.1829,
+        "xt_mpa": 2501.0,
+        "xc_mpa": 1716.0,
+        "yt_mpa": 64.1,
+        "yc_mpa": 285.7,
+        "s12_mpa": 91.1,
+        "density_kg_m3": 1580.0,
+        "description": "Hexcel IM7/8552 unidirectional tape, NCAMP qualification data, mean values; room temperature dry, with cold-dry and hot-wet conditions",
+        "source": "NCAMP NCP-RP-2009-028 Rev B (2019), Hexcel 8552 IM7 Unidirectional Prepreg statistical analysis report, Tables 3-1, 3-3 and Section 4 (approved for public release). https://www.wichita.edu/industry_and_defense/NIAR/Documents/NCP-RP-2009-028-Rev-B-HEXCEL-8552-IM7-Uni-SAR-4-16-2019.pdf",
+        "basis": "RTD (70 F) MEAN values, normalized to 0.0072 in ply thickness. Not B-basis: see IM7/8552-B-basis.",
+        "alpha1_per_c": null,
+        "alpha2_per_c": null,
+        "condition": "RTD",
+        "temperature_c": 21.1,
+        "design_strain_microstrain": null,
+        "conditions_available": [
+          "RTD",
+          "CTD",
+          "ETW"
+        ]
+      }
+    },
+    "materials_by_condition": null,
+    "panel_mm": {
+      "a": 600.0,
+      "b": 400.0,
+      "edges": "simply_supported"
+    },
+    "loads": [
+      {
+        "name": "edge compression",
+        "type": "limit",
+        "nx": -120.0,
+        "ny": 0.0,
+        "nxy": 0.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0,
+        "qx": 0.0,
+        "qy": 0.0
+      },
+      {
+        "name": "in-plane shear",
+        "type": "limit",
+        "nx": 0.0,
+        "ny": 0.0,
+        "nxy": 80.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0,
+        "qx": 0.0,
+        "qy": 0.0
+      },
+      {
+        "name": "pressure, panel centre",
+        "type": "limit",
+        "nx": 0.0,
+        "ny": 0.0,
+        "nxy": 0.0,
+        "mx": 400.0,
+        "my": 250.0,
+        "mxy": 0.0,
+        "qx": 0.0,
+        "qy": 0.0
+      },
+      {
+        "name": "pressure, panel edge",
+        "type": "limit",
+        "nx": 0.0,
+        "ny": 0.0,
+        "nxy": 0.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0,
+        "qx": 6.0,
+        "qy": 4.0
+      }
+    ],
+    "loads_file": null,
+    "condition": null,
+    "sandwich": {
+      "core": {
+        "name": "HRH10-3.0-1/8",
+        "type": "honeycomb",
+        "ec_mpa": 138.0,
+        "gl_mpa": 40.0,
+        "gw_mpa": 25.0,
+        "fsl_mpa": 1.25,
+        "fsw_mpa": 0.73,
+        "fc_mpa": 2.4,
+        "cell_size_mm": 3.175,
+        "density_kg_m3": 48.0,
+        "description": "HRH-10 Nomex (aramid) honeycomb, 3.0 lb/ft3, 1/8 in cell",
+        "basis": "Typical values at room temperature from the maker's handbook, which notes that the exact cell sizes are the imperial ones. Not minimum or design values: shear properties in particular fall with core thickness and with temperature.",
+        "source": "Hexcel Composites, HexWeb Honeycomb Sandwich Design Technology (publication AGU 075b, 2000), Appendix I: typical values at room temperature. https://hexcel.com/wp-content/uploads/2026/01/Honeycomb_Sandwich_Design_Technology.pdf"
+      },
+      "core_thickness_mm": 12.7,
+      "ribbon_direction": "x",
+      "bottom_face_plies": 4,
+      "top_face_plies": 4,
+      "top_face": "mirror of the bottom face",
+      "wrinkling_factor": 0.33,
+      "dimpling_factor": 2.0
+    },
+    "stiffened": null,
+    "thermal": null,
+    "criteria": {
+      "failure": "tsai_wu",
+      "factor_of_safety": 1.5,
+      "buckling_factor_of_safety": 1.5,
+      "strength_knockdown": 1.0,
+      "marginal_margin": 0.1,
+      "matrix_failure": "fail",
+      "design_strain_microstrain": null
+    },
+    "rules": {
+      "symmetric": "marginal",
+      "balanced": "marginal",
+      "ten_percent": "marginal",
+      "max_contiguous": "marginal",
+      "max_percent": "info",
+      "outer_plies_45": "info",
+      "angle_step": "off",
+      "min_percent": 10.0,
+      "max_percent_limit": 60.0,
+      "max_contiguous_plies": 4,
+      "max_angle_step_deg": 45.0
+    },
+    "notes": ""
+  },
+  "laminate": {
+    "ply_count": 8,
+    "thickness_mm": 14.1632,
+    "stacking_sequence": "45/-45/0/90 / core 12.7 mm / 90/0/-45/45",
+    "percent_by_angle": {
+      "-45": 25.0,
+      "0": 25.0,
+      "45": 25.0,
+      "90": 25.0
+    },
+    "areal_mass_kg_m2": 2.9215,
+    "engineering_constants": {
+      "Ex_gpa": 59.6502,
+      "Ey_gpa": 59.6502,
+      "Gxy_gpa": 22.6845,
+      "nuxy": 0.3148,
+      "Ex_flexural_gpa": 16.4085,
+      "Ey_flexural_gpa": 15.9154
+    },
+    "A_N_per_mm": [
+      [
+        96879.721,
+        30495.878,
+        -0.0
+      ],
+      [
+        30495.878,
+        96879.721,
+        -0.0
+      ],
+      [
+        -0.0,
+        -0.0,
+        33191.921
+      ]
+    ],
+    "B_N": [
+      [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      [
+        -0.0,
+        -0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        -0.0
+      ]
+    ],
+    "D_N_mm": [
+      [
+        4374837.62,
+        1441466.503,
+        34706.476
+      ],
+      [
+        1441466.503,
+        4243372.887,
+        34706.476
+      ],
+      [
+        34706.476,
+        34706.476,
+        1563183.628
+      ]
+    ],
+    "condition": "RTD",
+    "sandwich": {
+      "core": "HRH10-3.0-1/8",
+      "core_type": "honeycomb",
+      "core_thickness_mm": 12.7,
+      "face_thickness_mm": {
+        "bottom": 0.7316,
+        "top": 0.7316
+      },
+      "face_plies": {
+        "bottom": 4,
+        "top": 4
+      },
+      "distance_between_face_midsurfaces_mm": 13.4316,
+      "core_shear_stiffness_N_per_mm": {
+        "x": 568.214,
+        "y": 355.134
+      },
+      "note": "membrane constants are per unit of face thickness; flexural constants and thickness are for the whole depth"
+    }
+  },
+  "envelope": {
+    "status": "ok",
+    "findings": [
+      {
+        "severity": "info",
+        "check": "sandwich_method",
+        "message": "face wrinkling uses the lower-bound coefficient 0.33 for a honeycomb core (NASA CR-1457), with the face's own bending stiffness in the direction of its principal compression. Wrinkling strength depends on face waviness and on the bond, so the coefficient is a setting for your stress group, and the core data in the built-in library are typical values, not design values"
+      }
+    ]
+  },
+  "checks": {
+    "design_rules": {
+      "status": "pass",
+      "rules": [
+        {
+          "id": "symmetric",
+          "status": "pass",
+          "message": "symmetric about the midplane",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 1",
+          "data": {
+            "b_coupling_ratio": 2.2584280813669483e-15
+          }
+        },
+        {
+          "id": "balanced",
+          "status": "pass",
+          "message": "balanced: every +\u03b8 ply has a -\u03b8 partner",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 2",
+          "data": {
+            "a16_over_a11": -3.36461436808623e-16,
+            "a26_over_a22": -2.98008701173352e-16
+          }
+        },
+        {
+          "id": "ten_percent",
+          "status": "pass",
+          "message": "at least 10% of plies in each of 0, +45, -45 and 90",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(2) and A-18; Bailie et al. Guideline 4",
+          "data": {
+            "percent_by_direction": {
+              "0": 25.0,
+              "45": 25.0,
+              "-45": 25.0,
+              "90": 25.0
+            },
+            "min_percent": 10.0
+          }
+        },
+        {
+          "id": "max_contiguous",
+          "status": "pass",
+          "message": "no more than 4 adjacent plies of one orientation (longest run: 1)",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(3) and A-21; Bailie et al. Guideline 13",
+          "data": {
+            "longest_run": 1,
+            "angle_deg": 45.0,
+            "limit": 4
+          }
+        },
+        {
+          "id": "max_percent",
+          "status": "pass",
+          "message": "no more than 60% of plies in any one direction (largest: 25.0% at -45\u00b0)",
+          "source": "Bailie et al. Guideline 17",
+          "data": {
+            "largest_share_percent": 25.0,
+            "angle_deg": -45.0,
+            "limit": 60.0
+          }
+        },
+        {
+          "id": "outer_plies_45",
+          "status": "pass",
+          "message": "\u00b145 plies on both outer surfaces",
+          "source": "MIL-HDBK-17-3F A-24; Bailie et al. Guideline 7",
+          "data": {
+            "bottom_deg": 45.0,
+            "top_deg": 45.0
+          }
+        }
+      ]
+    },
+    "strength": {
+      "status": "pass",
+      "criterion": "tsai_wu",
+      "strength_knockdown": 1.0,
+      "matrix_failure": "fail",
+      "load_case_count": 4,
+      "governing": {
+        "name": "in-plane shear",
+        "margin_of_safety": 2.2644,
+        "status": "pass"
+      },
+      "load_cases": [
+        {
+          "name": "edge compression",
+          "type": "limit",
+          "status": "pass",
+          "factor_of_safety": 1.5,
+          "strength_ratio": 7.8844,
+          "margin_of_safety": 4.2563,
+          "fiber_strength_ratio": 7.8743,
+          "fiber_margin_of_safety": 4.2495,
+          "critical": {
+            "ply": 3,
+            "angle_deg": 0.0,
+            "location": "bottom",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "fiber",
+            "stress_12_mpa": [
+              -217.924,
+              -0.015,
+              -0.0
+            ],
+            "strain_12_microstrain": [
+              -1374.9,
+              432.8,
+              -0.0
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 7.8844,
+            "max_stress": 7.8743,
+            "max_strain": 7.8745,
+            "tsai_hill": 7.8746,
+            "hashin": 7.8743
+          },
+          "midplane_strain_microstrain": [
+            -1374.88,
+            432.79,
+            -0.0
+          ],
+          "curvature_per_m": [
+            0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "in-plane shear",
+          "type": "limit",
+          "status": "pass",
+          "factor_of_safety": 1.5,
+          "strength_ratio": 4.8966,
+          "margin_of_safety": 2.2644,
+          "fiber_strength_ratio": 9.0956,
+          "fiber_margin_of_safety": 5.0637,
+          "critical": {
+            "ply": 7,
+            "angle_deg": -45.0,
+            "location": "bottom",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "matrix",
+            "stress_12_mpa": [
+              -188.663,
+              7.428,
+              -0.0
+            ],
+            "strain_12_microstrain": [
+              -1205.1,
+              1205.1,
+              0.0
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 4.8966,
+            "max_stress": 8.0591,
+            "max_strain": 5.9364,
+            "tsai_hill": 6.2029,
+            "hashin": 8.0591
+          },
+          "midplane_strain_microstrain": [
+            0.0,
+            0.0,
+            2410.23
+          ],
+          "curvature_per_m": [
+            -0.0,
+            -0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "pressure, panel centre",
+          "type": "limit",
+          "status": "pass",
+          "factor_of_safety": 1.5,
+          "strength_ratio": 13.4187,
+          "margin_of_safety": 7.9458,
+          "fiber_strength_ratio": 19.6272,
+          "fiber_margin_of_safety": 12.0848,
+          "critical": {
+            "ply": 5,
+            "angle_deg": 90.0,
+            "location": "top",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "matrix",
+            "stress_12_mpa": [
+              34.189,
+              5.359,
+              0.077
+            ],
+            "strain_12_microstrain": [
+              205.0,
+              529.9,
+              16.3
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 13.4187,
+            "max_stress": 11.9621,
+            "max_strain": 13.5008,
+            "tsai_hill": 11.8289,
+            "hashin": 11.9615
+          },
+          "midplane_strain_microstrain": [
+            -0.0,
+            0.0,
+            -0.0
+          ],
+          "curvature_per_m": [
+            0.081112,
+            0.031382,
+            -0.002498
+          ]
+        },
+        {
+          "name": "pressure, panel edge",
+          "type": "limit",
+          "status": "pass",
+          "strength_ratio": null,
+          "margin_of_safety": null,
+          "note": "no stress in any ply for this load case"
+        }
+      ]
+    },
+    "buckling": {
+      "span_to_thickness": 28.24,
+      "edges": "simply_supported",
+      "edges_description": "all four edges simply supported",
+      "method": "Rayleigh-Ritz with the transverse shear flexibility of the core (first-order shear deformation)",
+      "bend_twist_parameters": {
+        "gamma": 0.008,
+        "delta": 0.0081
+      },
+      "status": "pass",
+      "load_case_count": 4,
+      "governing": {
+        "name": "edge compression",
+        "margin_of_safety": 1.5431,
+        "status": "pass"
+      },
+      "load_cases": [
+        {
+          "name": "edge compression",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "status": "pass",
+          "load_factor": 3.8146,
+          "margin_of_safety": 1.5431,
+          "load_factor_without_core_shear": 9.92
+        },
+        {
+          "name": "in-plane shear",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "status": "pass",
+          "load_factor": 5.3241,
+          "margin_of_safety": 2.5494,
+          "load_factor_without_core_shear": 23.6978
+        },
+        {
+          "name": "pressure, panel centre",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "status": "pass",
+          "load_factor": null,
+          "margin_of_safety": null,
+          "note": "no compressive or shear in-plane load: cannot buckle"
+        },
+        {
+          "name": "pressure, panel edge",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "status": "pass",
+          "load_factor": null,
+          "margin_of_safety": null,
+          "note": "no compressive or shear in-plane load: cannot buckle"
+        }
+      ]
+    },
+    "sandwich": {
+      "status": "pass",
+      "load_case_count": 4,
+      "governing": {
+        "name": "pressure, panel edge",
+        "margin_of_safety": 0.2292,
+        "status": "pass",
+        "mode": "core_shear"
+      },
+      "methods": {
+        "wrinkling_honeycomb": "\u03c3 = k E_f sqrt(E_c t_f / (E_f t_c)), k = 0.33: NASA CR-1457 Eq. 2.2-14 (lower bound for honeycomb when face waviness is unknown; the theoretical value is 0.82)",
+        "wrinkling_foam": "\u03c3 = Q (E_f E_c G_c)^(1/3), Q = 0.50: NASA CR-1457 Eq. 2.2-5 lower bound, in the form of Ley et al. NASA/CR-1999-208994 Eq. 16",
+        "wrinkling_interaction": "R_minor\u00b3 + R_major = 1 on the principal face stresses: NASA CR-1457 Eq. 2.2-6 and 2.2-15",
+        "face_modulus": "E_f = 12 (1 - \u03bd\u00b2) D_f / t_f\u00b3 from the face laminate's bending stiffness in the stress direction: Ley et al. NASA/CR-1999-208994",
+        "dimpling": "\u03c3 = 2.0 (12 D_f / t_f\u00b3) (t_f / s)\u00b2, which is 2 E_f / (1 - \u03bd\u00b2) (t_f / s)\u00b2 for an isotropic face: NASA CR-1457 Eq. 2.1-4. The source says its coefficient is a fit to tests and not a lower bound. Interaction R_x + R_y = 1 (Eq. 2.1-6)",
+        "crimping": "the in-plane load reaches the core shear stiffness h\u00b2 G_c / t_c in some direction: NASA CR-1457 Eq. 2.3-10 and 2.3-11",
+        "core_shear": "\u03c4 = Q / h with h the distance between the face mid-surfaces (Hexcel, HexWeb Honeycomb Sandwich Design Technology); the two directions are combined as sqrt(R_L\u00b2 + R_W\u00b2), an assumption of this screen",
+        "panel_buckling": "Rayleigh-Ritz with first-order transverse shear, shear stiffness h\u00b2 G_c / t_c, simply supported edges"
+      },
+      "load_cases": [
+        {
+          "name": "edge compression",
+          "type": "limit",
+          "modes": {
+            "wrinkling": {
+              "status": "pass",
+              "margin_of_safety": 0.2666,
+              "load_factor": 1.8999,
+              "factor_of_safety": 1.5,
+              "face": "bottom",
+              "compression_mpa": 82.012,
+              "direction_deg": 0.0,
+              "allowable_mpa": 155.81
+            },
+            "dimpling": {
+              "status": "pass",
+              "margin_of_safety": 25.8695,
+              "load_factor": 40.3043,
+              "factor_of_safety": 1.5,
+              "face": "bottom",
+              "compression_mpa": 82.012,
+              "direction_deg": 0.0,
+              "allowable_mpa": 3305.44
+            },
+            "crimping": {
+              "status": "pass",
+              "margin_of_safety": 2.1567,
+              "load_factor": 4.7351,
+              "factor_of_safety": 1.5
+            },
+            "core_shear": {
+              "status": "not_evaluated",
+              "margin_of_safety": null,
+              "note": "no transverse shear (qx, qy) in this load case"
+            }
+          },
+          "status": "pass",
+          "margin_of_safety": 0.2666,
+          "critical_mode": "wrinkling"
+        },
+        {
+          "name": "in-plane shear",
+          "type": "limit",
+          "modes": {
+            "wrinkling": {
+              "status": "pass",
+              "margin_of_safety": 0.8999,
+              "load_factor": 2.8498,
+              "factor_of_safety": 1.5,
+              "face": "top",
+              "compression_mpa": 54.675,
+              "direction_deg": -45.0,
+              "allowable_mpa": 155.81
+            },
+            "dimpling": {
+              "status": "pass",
+              "margin_of_safety": 39.3043,
+              "load_factor": 60.4565,
+              "factor_of_safety": 1.5,
+              "face": "top",
+              "compression_mpa": 54.675,
+              "direction_deg": -45.0,
+              "allowable_mpa": 3305.44
+            },
+            "crimping": {
+              "status": "pass",
+              "margin_of_safety": 2.7434,
+              "load_factor": 5.6152,
+              "factor_of_safety": 1.5
+            },
+            "core_shear": {
+              "status": "not_evaluated",
+              "margin_of_safety": null,
+              "note": "no transverse shear (qx, qy) in this load case"
+            }
+          },
+          "status": "pass",
+          "margin_of_safety": 0.8999,
+          "critical_mode": "wrinkling"
+        },
+        {
+          "name": "pressure, panel centre",
+          "type": "limit",
+          "modes": {
+            "wrinkling": {
+              "status": "pass",
+              "margin_of_safety": 1.3822,
+              "load_factor": 3.5734,
+              "factor_of_safety": 1.5,
+              "face": "bottom",
+              "compression_mpa": 40.573,
+              "direction_deg": -0.7,
+              "allowable_mpa": 154.93
+            },
+            "dimpling": {
+              "status": "pass",
+              "margin_of_safety": 40.5321,
+              "load_factor": 62.2981,
+              "factor_of_safety": 1.5,
+              "face": "bottom",
+              "compression_mpa": 40.573,
+              "direction_deg": -0.7,
+              "allowable_mpa": 3267.95
+            },
+            "crimping": {
+              "status": "pass",
+              "margin_of_safety": null,
+              "note": "no compressive or shear in-plane load"
+            },
+            "core_shear": {
+              "status": "not_evaluated",
+              "margin_of_safety": null,
+              "note": "no transverse shear (qx, qy) in this load case"
+            }
+          },
+          "status": "pass",
+          "margin_of_safety": 1.3822,
+          "critical_mode": "wrinkling"
+        },
+        {
+          "name": "pressure, panel edge",
+          "type": "limit",
+          "modes": {
+            "wrinkling": {
+              "status": "pass",
+              "margin_of_safety": null,
+              "note": "no face is in compression"
+            },
+            "dimpling": {
+              "status": "pass",
+              "margin_of_safety": null,
+              "note": "no face is in compression"
+            },
+            "crimping": {
+              "status": "pass",
+              "margin_of_safety": null,
+              "note": "no compressive or shear in-plane load"
+            },
+            "core_shear": {
+              "status": "pass",
+              "margin_of_safety": 0.2292,
+              "load_factor": 1.8439,
+              "factor_of_safety": 1.5,
+              "tau_xz_mpa": 0.4467,
+              "tau_yz_mpa": 0.2978
+            }
+          },
+          "status": "pass",
+          "margin_of_safety": 0.2292,
+          "critical_mode": "core_shear"
+        }
+      ]
+    }
+  },
+  "not_covered": [
+    "notches, holes and bolted joints (bearing, bypass, open-hole strength), except through the design strain cutoffs you supply",
+    "impact damage and damage tolerance, except through the design strain cutoffs you supply",
+    "moisture swelling, and any environment the material data has no condition for",
+    "ply drops and tapers (`plygate zones` applies the drop-off rules between zones; nothing computes the stresses there) and free-edge interlaminar stresses",
+    "curved panels, stiffener interaction and postbuckling",
+    "transverse shear and through-thickness stresses",
+    "fatigue, creep and manufacturing defects",
+    "progressive failure after the first ply fails",
+    "sandwich: core crushing and face denting under local loads, flatwise tension and the face-to-core bond, inserts, ramps and edge closeouts",
+    "sandwich: core properties at temperature and after moisture uptake (one set of core data is used for every condition), and the fall of honeycomb shear strength with core thickness",
+    "sandwich: curved panels, where faces in bending load the core through the thickness"
+  ],
+  "verdict": "PASS",
+  "reasons": [
+    "all checks passed: layup design rules, first-ply failure (tsai-wu) for 4 load case(s), panel buckling, sandwich face wrinkling, intracell buckling, shear crimping and core shear"
+  ],
+  "exit_code": 0
+}

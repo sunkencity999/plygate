@@ -37,10 +37,10 @@ the same version and commit.
 
 | example | verdict | exit | key numbers |
 |---|---|---|---|
-| `sane-laminate/` | PASS | 0 | gap 0.18 mm, elastic energy constant, recovered from the stability probe (gap 3.17 mm back to 0.18 mm); 128 s |
+| `sane-laminate/` | PASS | 0 | gap 0.18 mm, elastic energy constant, recovered from the stability probe (gap 3.17 mm back to 0.18 mm); 130 s |
 | `extreme-anisotropy/` | OUT_OF_ENVELOPE | 3 | 100:1 anisotropy against a validated limit of 50:1; no solve attempted |
-| `stiff-bond-transient/` | FAIL | 1 | learned solver only: gap growing at +2.5 mm/s to 17.4 mm, +4.3 J of elastic energy; labelled `solver_artifact_possible`; 617 s |
-| `hybrid-rescue/` | PASS | 0 | the same laminate with the default polish: gap 0.19 mm, recovered from the probe; 129 s |
+| `stiff-bond-transient/` | FAIL | 1 | learned solver only: gap growing at +2.5 mm/s to 17.4 mm, +4.3 J of elastic energy; labelled `solver_artifact_possible`; 637 s |
+| `hybrid-rescue/` | PASS | 0 | the same laminate with the default polish: gap 0.19 mm, recovered from the probe; 132 s |
 
 How these were run, and what that means:
 
@@ -49,7 +49,7 @@ How these were run, and what that means:
   (about 10 s each). The code has not been re-run on a GPU since; when it is,
   regenerate this folder there and expect the learned-solver numbers to differ
   in detail, because GPU rollouts are not bit-reproducible.
-- **From commit `6e13eb5`.** The provenance block in each report records the
+- **From commit `3271318`.** The provenance block in each report records the
   source commit, the config hash and the package versions the run used.
 - `stiff-bond-transient` and `hybrid-rescue` are one laminate screened two
   ways. The FAIL is the learned optimizer injecting energy during a long hold

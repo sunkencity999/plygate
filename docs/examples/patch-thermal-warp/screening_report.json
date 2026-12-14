@@ -1,0 +1,428 @@
+{
+  "schema_version": "2.0",
+  "report_type": "plygate.screening_report",
+  "kind": "design_screen",
+  "disclaimer": "PlyGate is a preview-grade pre-screen that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. This screening report is NEVER FAA certification evidence.",
+  "config_name": "patch-thermal-warp",
+  "provenance": {
+    "run_id": "84228ed0568c4503bd6f5e7fe0f18573",
+    "created_utc": "2026-12-14T04:38:52Z",
+    "plygate_version": "0.3.0",
+    "git_commit": "3271318e3a5b",
+    "python": "3.13.18",
+    "platform": "Darwin arm64",
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.17.1",
+      "PyYAML": "6.0.4"
+    },
+    "config_file": "patch-thermal-warp.yaml",
+    "config_sha256": "d064e42550b0bfc90ae93a79b0e7bc0214a7f861c220e198451983ef8196294e"
+  },
+  "config": {
+    "name": "patch-thermal-warp",
+    "layup": "[0/0/90/90]",
+    "stacking_sequence_deg": [
+      0.0,
+      0.0,
+      90.0,
+      90.0
+    ],
+    "ply_thickness_mm": [
+      0.125,
+      0.125,
+      0.125,
+      0.125
+    ],
+    "ply_material": [
+      "T300/5208 with thermal expansion (textbook values)",
+      "T300/5208 with thermal expansion (textbook values)",
+      "T300/5208 with thermal expansion (textbook values)",
+      "T300/5208 with thermal expansion (textbook values)"
+    ],
+    "materials": {
+      "T300/5208 with thermal expansion (textbook values)": {
+        "name": "T300/5208 with thermal expansion (textbook values)",
+        "e1_gpa": 181.0,
+        "e2_gpa": 10.3,
+        "g12_gpa": 7.17,
+        "nu12": 0.28,
+        "ply_thickness_mm": 0.125,
+        "xt_mpa": 1500.0,
+        "xc_mpa": 1500.0,
+        "yt_mpa": 40.0,
+        "yc_mpa": 246.0,
+        "s12_mpa": 68.0,
+        "density_kg_m3": 0.0,
+        "description": "",
+        "source": "",
+        "basis": "",
+        "alpha1_per_c": 2e-08,
+        "alpha2_per_c": 2.25e-05,
+        "condition": null,
+        "temperature_c": null,
+        "design_strain_microstrain": null,
+        "conditions_available": [
+          "base"
+        ]
+      }
+    },
+    "materials_by_condition": null,
+    "panel_mm": {
+      "a": 300.0,
+      "b": 150.0,
+      "edges": "simply_supported"
+    },
+    "loads": [
+      {
+        "name": "handling",
+        "type": "limit",
+        "nx": 20.0,
+        "ny": 0.0,
+        "nxy": 0.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0,
+        "qx": 0.0,
+        "qy": 0.0,
+        "delta_t_c": -156.0
+      }
+    ],
+    "loads_file": null,
+    "condition": null,
+    "sandwich": null,
+    "stiffened": null,
+    "thermal": {
+      "cure_temperature_c": 177.0,
+      "service_temperature_c": 21.0,
+      "delta_t_c": null
+    },
+    "criteria": {
+      "failure": "tsai_wu",
+      "factor_of_safety": 1.5,
+      "buckling_factor_of_safety": 1.5,
+      "strength_knockdown": 1.0,
+      "marginal_margin": 0.1,
+      "matrix_failure": "fail",
+      "design_strain_microstrain": null
+    },
+    "rules": {
+      "symmetric": "info",
+      "balanced": "marginal",
+      "ten_percent": "marginal",
+      "max_contiguous": "marginal",
+      "max_percent": "info",
+      "outer_plies_45": "info",
+      "angle_step": "off",
+      "min_percent": 10.0,
+      "max_percent_limit": 60.0,
+      "max_contiguous_plies": 4,
+      "max_angle_step_deg": 45.0
+    },
+    "notes": ""
+  },
+  "laminate": {
+    "ply_count": 4,
+    "thickness_mm": 0.5,
+    "stacking_sequence": "0_2/90_2",
+    "percent_by_angle": {
+      "0": 50.0,
+      "90": 50.0
+    },
+    "areal_mass_kg_m2": null,
+    "engineering_constants": {
+      "Ex_gpa": 38.616,
+      "Ey_gpa": 38.616,
+      "Gxy_gpa": 7.17,
+      "nuxy": 0.0302,
+      "Ex_flexural_gpa": 38.616,
+      "Ey_flexural_gpa": 38.616
+    },
+    "A_N_per_mm": [
+      [
+        48039.324,
+        1448.462,
+        0.0
+      ],
+      [
+        1448.462,
+        48039.324,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        3585.0
+      ]
+    ],
+    "B_N": [
+      [
+        -5358.280629,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        5358.280629,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "D_N_mm": [
+      [
+        1000.819,
+        30.176,
+        0.0
+      ],
+      [
+        30.176,
+        1000.819,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        74.688
+      ]
+    ],
+    "thermal": {
+      "laminate_cte_per_c": {
+        "x": 5.2095353618842995e-06,
+        "y": 5.209535361884303e-06,
+        "xy": -1.6497364293438954e-21
+      },
+      "note": "laminate coefficients of thermal expansion are the midplane strains of the free laminate per degree",
+      "residual": [
+        {
+          "condition": null,
+          "delta_t_c": -156.0,
+          "residual_curvature_per_m": [
+            -5.310142,
+            5.310142,
+            0.0
+          ],
+          "residual_strength_usage": 0.6806,
+          "residual_critical": {
+            "ply": 3,
+            "angle_deg": 90.0,
+            "mode": "Tsai-Wu interaction",
+            "stress_12_mpa": [
+              -139.374,
+              25.562,
+              0.0
+            ]
+          },
+          "warp_estimate_mm": 74.674
+        }
+      ]
+    }
+  },
+  "envelope": {
+    "status": "marginal",
+    "findings": [
+      {
+        "severity": "info",
+        "check": "residual_stress",
+        "message": "a temperature change of -156 \u00b0C from the stress-free state uses 68% of first-ply strength before any load is applied (ply 3, 90\u00b0, Tsai-Wu interaction). This is a linear thermoelastic estimate from the stated stress-free temperature with unidirectional strengths: stress relaxation, moisture and the higher in-situ strength of embedded plies all make the real state less severe"
+      },
+      {
+        "severity": "info",
+        "check": "warp",
+        "message": "the laminate is not symmetric, so a temperature change of -156 \u00b0C curves it: about 74.7 mm out of flat over the panel by the small-deflection estimate. Thin unsymmetric laminates actually snap to a cylindrical shape, so treat this as an order of magnitude"
+      },
+      {
+        "severity": "marginal",
+        "check": "buckling_unsymmetric",
+        "message": "the laminate is not symmetric: buckling uses the reduced bending stiffness D - B A^-1 B, an approximation that ignores the prebuckling bending an unsymmetric laminate undergoes"
+      },
+      {
+        "severity": "info",
+        "check": "buckling_thermal",
+        "message": "the buckling check takes the panel as free to expand: a uniform temperature change then adds no in-plane load. A panel restrained by cooler or stiffer structure sees thermal compression that is not included here"
+      }
+    ]
+  },
+  "checks": {
+    "design_rules": {
+      "status": "marginal",
+      "rules": [
+        {
+          "id": "symmetric",
+          "status": "info",
+          "message": "not symmetric about the midplane: stretching and bending are coupled (B is non-zero), so the part will warp on cool-down from cure and bend under in-plane load",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 1",
+          "data": {
+            "b_coupling_ratio": 0.22307893361212755
+          }
+        },
+        {
+          "id": "balanced",
+          "status": "pass",
+          "message": "balanced: every +\u03b8 ply has a -\u03b8 partner",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 2",
+          "data": {
+            "a16_over_a11": 2.195793311651967e-18,
+            "a26_over_a22": 5.2442787089407413e-17
+          }
+        },
+        {
+          "id": "ten_percent",
+          "status": "marginal",
+          "message": "fewer than 10% of plies in: 45\u00b0: 0.0%, -45\u00b0: 0.0% \u2014 the laminate has little fiber-dominated strength in that direction and relies on the matrix for secondary and unplanned loads",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(2) and A-18; Bailie et al. Guideline 4",
+          "data": {
+            "percent_by_direction": {
+              "0": 50.0,
+              "45": 0.0,
+              "-45": 0.0,
+              "90": 50.0
+            },
+            "min_percent": 10.0
+          }
+        },
+        {
+          "id": "max_contiguous",
+          "status": "pass",
+          "message": "no more than 4 adjacent plies of one orientation (longest run: 2)",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(3) and A-21; Bailie et al. Guideline 13",
+          "data": {
+            "longest_run": 2,
+            "angle_deg": 0.0,
+            "limit": 4
+          }
+        },
+        {
+          "id": "max_percent",
+          "status": "pass",
+          "message": "no more than 60% of plies in any one direction (largest: 50.0% at 0\u00b0)",
+          "source": "Bailie et al. Guideline 17",
+          "data": {
+            "largest_share_percent": 50.0,
+            "angle_deg": 0.0,
+            "limit": 60.0
+          }
+        },
+        {
+          "id": "outer_plies_45",
+          "status": "info",
+          "message": "outer plies are 0\u00b0 and 90\u00b0; a \u00b145 pair at each surface is preferred: it shields the primary load-carrying plies from surface damage and raises buckling resistance",
+          "source": "MIL-HDBK-17-3F A-24; Bailie et al. Guideline 7",
+          "data": {
+            "bottom_deg": 0.0,
+            "top_deg": 90.0
+          }
+        }
+      ]
+    },
+    "strength": {
+      "status": "fail",
+      "criterion": "tsai_wu",
+      "strength_knockdown": 1.0,
+      "matrix_failure": "fail",
+      "load_case_count": 1,
+      "governing": {
+        "name": "handling",
+        "margin_of_safety": -0.3296,
+        "status": "fail"
+      },
+      "load_cases": [
+        {
+          "name": "handling",
+          "type": "limit",
+          "delta_t_c": -156.0,
+          "status": "fail",
+          "factor_of_safety": 1.5,
+          "strength_ratio": 1.0057,
+          "margin_of_safety": -0.3296,
+          "fiber_strength_ratio": 8.7091,
+          "fiber_margin_of_safety": 4.8061,
+          "critical": {
+            "ply": 4,
+            "angle_deg": 90.0,
+            "location": "top",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "matrix",
+            "stress_12_mpa": [
+              1.339,
+              24.971,
+              -0.0
+            ],
+            "strain_12_microstrain": [
+              -31.2,
+              2422.3,
+              -0.0
+            ],
+            "residual_stress_12_mpa": [
+              98.14,
+              15.672,
+              -0.0
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 1.0057,
+            "max_stress": 0.9742,
+            "max_strain": 1.0377,
+            "tsai_hill": 0.9721,
+            "hashin": 0.9742
+          },
+          "midplane_strain_microstrain": [
+            1035.84,
+            -31.23,
+            -0.0
+          ],
+          "curvature_per_m": [
+            5.545783,
+            0.0,
+            -0.0
+          ]
+        }
+      ]
+    },
+    "buckling": {
+      "span_to_thickness": 300.0,
+      "edges": "simply_supported",
+      "edges_description": "all four edges simply supported",
+      "method": "Rayleigh-Ritz, classical plate theory",
+      "bending_stiffness": "reduced (D - B A^-1 B)",
+      "bend_twist_parameters": {
+        "gamma": 0.0,
+        "delta": 0.0
+      },
+      "status": "pass",
+      "load_case_count": 1,
+      "governing": null,
+      "load_cases": [
+        {
+          "name": "handling",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "status": "pass",
+          "load_factor": null,
+          "margin_of_safety": null,
+          "note": "no compressive or shear in-plane load: cannot buckle"
+        }
+      ]
+    }
+  },
+  "not_covered": [
+    "notches, holes and bolted joints (bearing, bypass, open-hole strength), except through the design strain cutoffs you supply",
+    "impact damage and damage tolerance, except through the design strain cutoffs you supply",
+    "moisture swelling, and any environment the material data has no condition for",
+    "ply drops and tapers (`plygate zones` applies the drop-off rules between zones; nothing computes the stresses there) and free-edge interlaminar stresses",
+    "curved panels, stiffener interaction and postbuckling",
+    "transverse shear and through-thickness stresses",
+    "fatigue, creep and manufacturing defects",
+    "progressive failure after the first ply fails"
+  ],
+  "verdict": "FAIL",
+  "reasons": [
+    "design rule 'ten_percent': fewer than 10% of plies in: 45\u00b0: 0.0%, -45\u00b0: 0.0% \u2014 the laminate has little fiber-dominated strength in that direction and relies on the matrix for secondary and unplanned loads",
+    "strength: load case 'handling' fails first-ply failure by tsai-wu: margin of safety -0.33 (strength ratio 1.01 against a factor of 1.5); critical ply 4 (90\u00b0, top), Tsai-Wu interaction. This is a matrix-dominated mode (onset of matrix cracking, not rupture): the fibers keep a margin of +4.81",
+    "envelope: the laminate is not symmetric: buckling uses the reduced bending stiffness D - B A^-1 B, an approximation that ignores the prebuckling bending an unsymmetric laminate undergoes"
+  ],
+  "exit_code": 1
+}

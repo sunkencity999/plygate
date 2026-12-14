@@ -10,12 +10,12 @@
 <body>
 <div class="topnav"><div class="wrap">
   <a class="brand" href="index.html">PlyGate</a>
-  <nav aria-label="Site"><a href="index.html" aria-current="page">Overview</a><a href="playground.html">Try it</a><a href="tutorial.html">Tutorial</a><a href="evidence.html">Evidence</a><a href="reference.html">Reference</a></nav>
-  <span class="ver">v0.2.0</span>
+  <nav aria-label="Site"><a href="index.html" aria-current="page">Overview</a><a href="playground.html">Try it</a><a href="tutorial.html">Tutorial</a><a href="guide.html">Guides</a><a href="evidence.html">Evidence</a><a href="reference.html">Reference</a></nav>
+  <span class="ver">v0.3.0</span>
 </div></div>
 <header class="hero"><div class="wrap">
   <h1>Stop bad layups before they reach the analysis queue</h1>
-  <p class="tagline">Describe a composite laminate in a short text file. In under a second PlyGate checks it against handbook design rules, first-ply-failure margins and panel buckling, and returns <strong>PASS</strong>, <strong>MARGINAL</strong> or <strong>FAIL</strong> with the numbers behind the verdict.</p>
+  <p class="tagline">Describe a composite laminate in a short text file, or import it from Nastran. In under a second PlyGate checks it against handbook design rules, first-ply-failure margins and buckling, as a plain, sandwich or stiffened panel, for every load case from the model, and returns <strong>PASS</strong>, <strong>MARGINAL</strong> or <strong>FAIL</strong> with the numbers behind the verdict.</p>
   <p class="subtag">A pre-screen that protects the validated-FEA capacity that produces FAA certification evidence. Its output is never certification evidence, and every report says so.</p>
   <div class="chips">
     <span class="chip pass">PASS</span><span class="chip marginal">MARGINAL</span><span class="chip fail">FAIL</span><span class="chip envelope">OUT OF ENVELOPE</span>
@@ -51,6 +51,8 @@
         <li>Six layup design rules on by default, each cited to MIL-HDBK-17 or the NASA guideline review</li>
         <li>First-ply-failure margin per load case, by Tsai-Wu, maximum stress, maximum strain, Tsai-Hill or Hashin, with the fiber margin reported beside it</li>
         <li>Panel buckling under combined compression and shear, with simply supported or clamped edges</li>
+        <li>Load cases from a loads table or a Nastran output file, each in its own environmental condition, with cure stress added</li>
+        <li>Sandwich panels (wrinkling, intracell buckling, crimping, core shear) and blade, tee or hat stiffened panels (crippling, column, panel buckling)</li>
         <li>Optional laminate design strain cutoffs and a strength knockdown</li>
         <li>Runs in about 0.2 s, needs no GPU, and is deterministic</li>
       </ul>
@@ -64,16 +66,17 @@
         <li>Perturbs the settled state and checks that it comes back</li>
         <li>Refuses configurations outside the solver's measured operating range</li>
         <li>Research preview: normalized units, one validated scene, no physical validation yet</li>
-        <li>About 2 minutes on an Apple-silicon CPU (measured for v0.2.0); about 10 s on an NVIDIA GPU (measured for v0.1)</li>
+        <li>About 2 minutes on an Apple-silicon CPU (measured for v0.3.0); about 10 s on an NVIDIA GPU (measured for v0.1)</li>
       </ul>
     </div>
   </div>
-  <p>Both write the same <code>screening_report.json</code> with the verdict, every check and threshold, the reasons in plain language, and a provenance block (tool version, source commit, config hash, package versions, timestamp), plus a self-contained <code>report.html</code> for people.</p>
+  <p>Around the design screen: <code>plygate suggest</code> searches for the lightest change that makes a failing layup pass, <code>plygate import-layup</code> and <code>export-layup</code> move laminates to and from Nastran and ply tables, and <code>plygate zones</code> checks the ply drop-offs between the zones of a part. The <a href="guide.html">guides</a> cover each one.</p>
+  <p>All of them write the same <code>screening_report.json</code> with the verdict, every check and threshold, the reasons in plain language, and a provenance block (tool version, source commit, config hash, package versions, timestamp), plus a self-contained <code>report.html</code> for people.</p>
 </section>
 
 <section id="features">
   <h2>What it does, and where to learn each part</h2>
-  <p class="lede">Each feature links to the place in the tutorial or the live demo that teaches it.</p>
+  <p class="lede">Each feature links to the place in the tutorial, the guides or the live demo that teaches it.</p>
   <div class="features">
     <div class="feature"><h3>Live design screen</h3><p>Change a layup, a panel or a load in the browser and watch the verdict, the margins and the 3D buckling shape respond.</p><a href="playground.html">Open the playground</a></div>
     <div class="feature"><h3>One command, one verdict</h3><p><code>plygate screen</code> checks rules, first-ply failure and buckling in about 0.2 s and exits with a code a pipeline can gate on.</p><a href="tutorial.html#first-run">Tutorial step 2: run it</a></div>
@@ -82,7 +85,14 @@
     <div class="feature"><h3>Buckling with real edge conditions</h3><p>Combined compression and shear, bend-twist coupling kept, simply supported or clamped edges, and a refusal when the panel is too thick for the theory.</p><a href="playground.html#m=IM7%2F8552&l=%5B45%2F-45%2F0%2F90%5D2s&a=600&b=200&e=simply_supported&nx=-160&ny=0&nxy=20&fs=1.5&kd=1">See a panel buckle in 3D</a></div>
     <div class="feature"><h3>Your program's settings</h3><p>Your material data, factor of safety, knockdown, design strain cutoffs and rule severities, in the config or a shared library file.</p><a href="tutorial.html#tune">Tutorial step 6: set it up</a></div>
     <div class="feature"><h3>Batch, CI gate and retrospective study</h3><p>Screen a folder, sort candidates in one table, block a hand-off on the exit code, and score the screen against layups whose outcome you know.</p><a href="tutorial.html#batch">Tutorial step 7: batch and gate</a></div>
-    <div class="feature"><h3>Evidence you can rerun</h3><p><code>plygate validate</code> recomputes 169 published values and NASA and NCAMP test comparisons on your own machine.</p><a href="evidence.html">Read the evidence</a></div>
+    <div class="feature"><h3>Loads from the model</h3><p>A loads table, or the element forces of a Nastran output file, with one row per panel and load case. The report names the case that governs each check.</p><a href="guide.html#loads">Guide 1: loads</a></div>
+    <div class="feature"><h3>Hot-wet, cold and basis values</h3><p>One property set per environmental condition, mean or B-basis, and a condition per load case. Cure stress and warp from the expansion coefficients.</p><a href="guide.html#environment">Guides 2 and 3: environment and temperature</a></div>
+    <div class="feature"><h3>Sandwich panels</h3><p>Faces on a honeycomb or foam core: face strength, buckling with core shear, wrinkling, intracell buckling, shear crimping and core shear.</p><a href="guide.html#sandwich">Guide 4: sandwich</a></div>
+    <div class="feature"><h3>Stiffened panels</h3><p>Blade, tee and hat stiffeners: load share, panel buckling with discrete stiffeners, wall buckling, crippling and the column check.</p><a href="guide.html#stiffened">Guide 5: stiffened</a></div>
+    <div class="feature"><h3>Make it pass</h3><p><code>plygate suggest</code> reorders, adds and removes plies to find the lightest layup that passes every check, and screens it.</p><a href="guide.html#suggest">Guide 6: suggestions</a></div>
+    <div class="feature"><h3>Nastran and ply tables</h3><p>Import PCOMP, PCOMPG and MAT8 cards or a ply table as configs; export a laminate as cards or a table.</p><a href="guide.html#exchange">Guide 7: layup exchange</a></div>
+    <div class="feature"><h3>Zone-to-zone rules</h3><p>Which plies end between neighbouring zones, held against the handbook drop-off rules, with a ply map of the whole part.</p><a href="guide.html#zones">Guide 8: zones</a></div>
+    <div class="feature"><h3>Evidence you can rerun</h3><p><code>plygate validate</code> recomputes 313 published values and NASA and NCAMP test comparisons on your own machine.</p><a href="evidence.html">Read the evidence</a></div>
     <div class="feature"><h3>Drape preview in 3D</h3><p>A learned solver with a classical polish checks that a stack settles and stays bonded. Rotate the real results below.</p><a href="#drape-examples">Explore a drape result</a></div>
   </div>
 </section>
@@ -109,9 +119,9 @@ screening report: results/skin-panel-A/screening_report.json</pre>
 
 <section id="evidence">
   <h2>Checked against published results and laboratory tests</h2>
-  <p class="lede">Every release is compared against 169 published values from textbooks, NAFEMS and vendor benchmarks, NASA reports and the NCAMP qualification database. Run <code>plygate validate</code> to see them on your own machine.</p>
+  <p class="lede">Every release is compared against 313 published values from textbooks, NAFEMS and vendor benchmarks, NASA reports and the NCAMP qualification database. Run <code>plygate validate</code> to see them on your own machine.</p>
   <div class="tiles">
-    <div class="tile"><div class="value">134 / 134</div><div class="label">checked values within their stated tolerance</div></div>
+    <div class="tile"><div class="value">233 / 233</div><div class="label">checked values within their stated tolerance</div></div>
     <div class="tile"><div class="value">≤ 0.5%</div><div class="label">difference from NASA's own buckling analysis of six laminates (TP-3007)</div></div>
     <div class="tile"><div class="value">−6% to +13%</div><div class="label">difference from the measured buckling loads of those plates</div></div>
     <div class="tile"><div class="value">within 5%</div><div class="label">of measured stiffness for twelve laminates (NASA, NCAMP)</div></div>
@@ -121,8 +131,14 @@ screening report: results/skin-panel-A/screening_report.json</pre>
 
 <section id="examples">
   <h2>Design screen examples</h2>
-  <p class="lede">Four configs that ship in the repository, with the reports this release produced for them.</p>
-  <div class="cards two"><div class="card"><div class="body"><div><span class="verdict pass">PASS</span></div><h3>skin-panel-pass</h3><p>A 16-ply quasi-isotropic IM7/8552 skin panel under compression plus shear and a tension case. Every rule, strength and buckling check has margin.</p><div class="nums">16 plies, 2.93 mm<br>min strength margin +1.68<br>min buckling margin +0.52<br>rules: all pass</div><a class="more" href="examples/skin-panel-pass/report.html">Open the full report</a></div></div><div class="card"><div class="body"><div><span class="verdict fail">FAIL</span></div><h3>skin-panel-buckling-fail</h3><p>The same panel with 2.7 times the compression. Strength still has margin; the panel buckles below the required load.</p><div class="nums">16 plies, 2.93 mm<br>min strength margin +6.73<br>min buckling margin -0.39<br>rules: all pass</div><a class="more" href="examples/skin-panel-buckling-fail/report.html">Open the full report</a></div></div><div class="card"><div class="body"><div><span class="verdict marginal">MARGINAL</span></div><h3>spar-cap-rule-violations</h3><p>A 0°-heavy layup with large margins but no 90° plies and a block of six 0° plies. Flagged for review with the handbook rule it breaks.</p><div class="nums">10 plies, 1.83 mm<br>min strength margin +2.22<br>rules: ten_percent, max_contiguous</div><a class="more" href="examples/spar-cap-rule-violations/report.html">Open the full report</a></div></div><div class="card"><div class="body"><div><span class="verdict marginal">MARGINAL</span></div><h3>thick-fitting-out-of-range</h3><p>A thick, short panel (span/thickness 12). Strength is checked; buckling is declined, because thin-plate theory would be tens of percent optimistic.</p><div class="nums">40 plies, 7.60 mm<br>min strength margin +1.15<br>buckling: not evaluated<br>rules: all pass</div><a class="more" href="examples/thick-fitting-out-of-range/report.html">Open the full report</a></div></div></div>
+  <p class="lede">The 8 design-screen configs that ship in the repository, with the reports this release produced for them.</p>
+  <div class="cards two"><div class="card"><div class="body"><div><span class="verdict pass">PASS</span></div><h3>skin-panel-pass</h3><p>A 16-ply quasi-isotropic IM7/8552 skin panel under compression plus shear and a tension case. Every rule, strength and buckling check has margin.</p><div class="nums">16 plies, 2.93 mm<br>min strength margin +1.68<br>min buckling margin +0.52<br>rules: all pass</div><a class="more" href="examples/skin-panel-pass/report.html">Open the full report</a></div></div><div class="card"><div class="body"><div><span class="verdict fail">FAIL</span></div><h3>skin-panel-buckling-fail</h3><p>The same panel with 2.7 times the compression. Strength still has margin; the panel buckles below the required load.</p><div class="nums">16 plies, 2.93 mm<br>min strength margin +6.73<br>min buckling margin -0.39<br>rules: all pass</div><a class="more" href="examples/skin-panel-buckling-fail/report.html">Open the full report</a></div></div><div class="card"><div class="body"><div><span class="verdict marginal">MARGINAL</span></div><h3>spar-cap-rule-violations</h3><p>A 0°-heavy layup with large margins but no 90° plies and a block of six 0° plies. Flagged for review with the handbook rule it breaks.</p><div class="nums">10 plies, 1.83 mm<br>min strength margin +2.22<br>rules: ten_percent, max_contiguous</div><a class="more" href="examples/spar-cap-rule-violations/report.html">Open the full report</a></div></div><div class="card"><div class="body"><div><span class="verdict marginal">MARGINAL</span></div><h3>thick-fitting-out-of-range</h3><p>A thick, short panel (span/thickness 12). Strength is checked; buckling is declined, because thin-plate theory would be tens of percent optimistic.</p><div class="nums">40 plies, 7.60 mm<br>min strength margin +1.15<br>buckling: not evaluated<br>rules: all pass</div><a class="more" href="examples/thick-fitting-out-of-range/report.html">Open the full report</a></div></div><div class="card"><div class="body"><div><span class="verdict pass">PASS</span></div><h3>wing-skin-loads-table</h3><p>Nine load cases read from a loads table, in room-temperature, hot-wet and cold conditions. The report ranks them and names the case that governs each check.</p><div class="nums">16 plies, 2.93 mm<br>min strength margin +10.64<br>min buckling margin +0.67<br>rules: all pass</div><a class="more" href="examples/wing-skin-loads-table/report.html">Open the full report</a></div></div><div class="card"><div class="body"><div><span class="verdict fail">FAIL</span></div><h3>patch-thermal-warp</h3><p>An unsymmetric [0<sub>2</sub>/90<sub>2</sub>] patch cooled from a 177 °C cure. Cooling alone uses about two thirds of the transverse strength of the 90° plies, so a small handling load starts matrix cracking by this linear estimate, and the patch warps.</p><div class="nums">4 plies, 0.50 mm<br>min strength margin -0.33<br>rules: ten_percent</div><a class="more" href="examples/patch-thermal-warp/report.html">Open the full report</a></div></div><div class="card"><div class="body"><div><span class="verdict pass">PASS</span></div><h3>floor-panel-sandwich</h3><p>Four-ply faces on a 12.7 mm aramid honeycomb core: face strength, buckling with core shear, wrinkling, intracell buckling, shear crimping and core shear.</p><div class="nums">8 plies, 14.16 mm<br>min strength margin +2.26<br>min buckling margin +1.54<br>rules: all pass</div><a class="more" href="examples/floor-panel-sandwich/report.html">Open the full report</a></div></div><div class="card"><div class="body"><div><span class="verdict pass">PASS</span></div><h3>stiffened-skin-blade</h3><p>A 16-ply skin with four blade stiffeners under compression and shear: load share, panel buckling with discrete stiffeners, wall buckling, crippling and the column check.</p><div class="nums">16 plies, 2.93 mm<br>min strength margin +3.75<br>min buckling margin +0.27<br>rules: all pass</div><a class="more" href="examples/stiffened-skin-blade/report.html">Open the full report</a></div></div></div>
+</section>
+
+<section id="zone-examples">
+  <h2>Zone check examples</h2>
+  <p class="lede">Ply drop-offs between the zones of a part, from a config and from a ply table. <a href="guide.html#zones">How the zone check works</a>.</p>
+  <div class="cards two"><div class="card"><div class="body"><div><span class="verdict marginal">MARGINAL</span></div><h3>wing-skin-zones</h3><p>Three zones of a skin, 20, 16 and 12 plies. The first boundary follows every drop-off rule; the second drops neighbouring plies, steps Poisson's ratio too far and is 0.4 mm short.</p><div class="nums">3 zones: 20, 16, 12 plies<br>root to mid: 4 plies dropped, all rules pass<br>mid to tip: 4 plies dropped, adjacent drops, poisson mismatch, taper</div><a class="more" href="examples/wing-skin-zones/report.html">Open the full report</a></div></div><div class="card"><div class="body"><div><span class="verdict pass">PASS</span></div><h3>skin-ply-table</h3><p>The same kind of part from a ply table, where every ply has a name, so the dropped plies are known and not inferred. Both boundaries are clean.</p><div class="nums">3 zones: 24, 20, 16 plies<br>bay 1 to bay 2: 4 plies dropped, all rules pass<br>bay 2 to bay 3: 4 plies dropped, all rules pass</div><a class="more" href="examples/skin-ply-table/report.html">Open the full report</a></div></div></div>
 </section>
 
 <section id="drape-examples">
@@ -158,7 +174,7 @@ screening report: results/skin-panel-A/screening_report.json</pre>
   </div>
 </div>
   <h3>The same four runs as reports</h3>
-  <div class="cards two"><div class="card"><img src="assets/sane-laminate-after.png" loading="lazy" alt="Draped laminate for the sane-laminate example, coloured by interlayer gap"><div class="body"><div><span class="verdict pass">PASS</span></div><h3>sane-laminate</h3><p>A [0/90] two-ply sheet with a stiff bond and robust bending. Settles, stays bonded, and returns after the stability probe kicks it.</p><div class="nums">gap 0.18 mm<br>energy drift +0.00 J<br>129 s on cpu</div><a class="more" href="examples/sane-laminate/report.html">Open the full report</a></div></div><div class="card"><div class="noimg">No solve attempted.<br>That is the point.</div><div class="body"><div><span class="verdict envelope">OUT OF ENVELOPE</span></div><h3>extreme-anisotropy</h3><p>100:1 fiber anisotropy, beyond the range where the learned solver was measured to be reliable. No solve is attempted.</p><div class="nums">no solve attempted · exit code 3</div><a class="more" href="examples/extreme-anisotropy/report.html">Open the full report</a></div></div><div class="card"><img src="assets/stiff-bond-transient-after.png" loading="lazy" alt="Draped laminate for the stiff-bond-transient example, coloured by interlayer gap"><div class="body"><div><span class="verdict fail">FAIL</span></div><h3>stiff-bond-transient</h3><p>The learned solver alone, with no polish. It never reaches equilibrium and the plies separate numerically. The report labels this a possible solver artifact, not a laminate defect.</p><div class="nums">gap 17.39 mm<br>energy drift +4.27 J<br>617 s on cpu<br>attribution: solver artifact possible</div><a class="more" href="examples/stiff-bond-transient/report.html">Open the full report</a></div></div><div class="card"><img src="assets/hybrid-rescue-after.png" loading="lazy" alt="Draped laminate for the hybrid-rescue example, coloured by interlayer gap"><div class="body"><div><span class="verdict pass">PASS</span></div><h3>hybrid-rescue</h3><p>The same laminate as the FAIL beside it, solved with the quasi-static polish. It settles with a sub-millimetre gap.</p><div class="nums">gap 0.19 mm<br>energy drift +0.00 J<br>128 s on cpu</div><a class="more" href="examples/hybrid-rescue/report.html">Open the full report</a></div></div></div>
+  <div class="cards two"><div class="card"><img src="assets/sane-laminate-after.png" loading="lazy" alt="Draped laminate for the sane-laminate example, coloured by interlayer gap"><div class="body"><div><span class="verdict pass">PASS</span></div><h3>sane-laminate</h3><p>A [0/90] two-ply sheet with a stiff bond and robust bending. Settles, stays bonded, and returns after the stability probe kicks it.</p><div class="nums">gap 0.18 mm<br>energy drift +0.00 J<br>130 s on cpu</div><a class="more" href="examples/sane-laminate/report.html">Open the full report</a></div></div><div class="card"><div class="noimg">No solve attempted.<br>That is the point.</div><div class="body"><div><span class="verdict envelope">OUT OF ENVELOPE</span></div><h3>extreme-anisotropy</h3><p>100:1 fiber anisotropy, beyond the range where the learned solver was measured to be reliable. No solve is attempted.</p><div class="nums">no solve attempted · exit code 3</div><a class="more" href="examples/extreme-anisotropy/report.html">Open the full report</a></div></div><div class="card"><img src="assets/stiff-bond-transient-after.png" loading="lazy" alt="Draped laminate for the stiff-bond-transient example, coloured by interlayer gap"><div class="body"><div><span class="verdict fail">FAIL</span></div><h3>stiff-bond-transient</h3><p>The learned solver alone, with no polish. It never reaches equilibrium and the plies separate numerically. The report labels this a possible solver artifact, not a laminate defect.</p><div class="nums">gap 17.39 mm<br>energy drift +4.27 J<br>637 s on cpu<br>attribution: solver artifact possible</div><a class="more" href="examples/stiff-bond-transient/report.html">Open the full report</a></div></div><div class="card"><img src="assets/hybrid-rescue-after.png" loading="lazy" alt="Draped laminate for the hybrid-rescue example, coloured by interlayer gap"><div class="body"><div><span class="verdict pass">PASS</span></div><h3>hybrid-rescue</h3><p>The same laminate as the FAIL beside it, solved with the quasi-static polish. It settles with a sub-millimetre gap.</p><div class="nums">gap 0.19 mm<br>energy drift +0.00 J<br>132 s on cpu</div><a class="more" href="examples/hybrid-rescue/report.html">Open the full report</a></div></div></div>
   <div class="note"><p><strong>Read the FAIL correctly.</strong> stiff-bond-transient and hybrid-rescue are the same laminate. The failure comes from running the learned solver without its polish, and the report says so: <code>attribution: solver_artifact_possible</code>. The pair is kept as a demonstration that the checks catch a solver that has not converged. It is not an example of a bad laminate.</p></div>
 </section>
 
@@ -183,10 +199,10 @@ plygate screen configs/screen/skin-panel-pass.yaml --out results/</pre>
   <div class="tablewrap"><table>
     <thead><tr><th>Platform</th><th>Design screen</th><th>Drape preview</th></tr></thead>
     <tbody>
-      <tr><td>Linux + NVIDIA GPU</td><td class="ok">Works</td><td>Reference platform for v0.1 (about 10 s per demo on an RTX 5090). The v0.2 changes have not been re-run on GPU yet.</td></tr>
-      <tr><td>macOS, Apple silicon</td><td class="ok">Works, tested</td><td class="ok">Works on CPU. Measured for v0.2 on an M4 Max: about 2 minutes for the full demo.</td></tr>
+      <tr><td>Linux + NVIDIA GPU</td><td class="ok">Works</td><td>Reference platform for v0.1 (about 10 s per demo on an RTX 5090). The drape preview has not been re-run on a GPU since.</td></tr>
+      <tr><td>macOS, Apple silicon</td><td class="ok">Works, tested</td><td class="ok">Works on CPU. Measured on an M4 Max: about 2 minutes for the full demo.</td></tr>
       <tr><td>Linux, CPU only</td><td class="ok">Works</td><td>Works, slow: 17 minutes for the full demo on a 24-core x86 machine (measured for v0.1).</td></tr>
-      <tr><td>Windows</td><td class="ok">Works: tests and validation suite pass in CI</td><td class="ok">Works on CPU. All eight examples were run on a Windows Server CI machine after installing with <code>install.ps1</code>: every verdict matches the reference runs (8 to 9 minutes for each PASS demo). That machine has no OpenGL, so it draws no before/after pictures. Not run on an NVIDIA GPU under Windows. WSL2 behaves like Linux.</td></tr>
+      <tr><td>Windows</td><td class="ok">Works: tests and validation suite pass in CI</td><td class="ok">Works on CPU. The eight v0.2 examples were run on a Windows Server CI machine after installing with <code>install.ps1</code>: every verdict matches the reference runs (8 to 9 minutes for each PASS demo). That machine has no OpenGL, so it draws no before/after pictures. Not run on an NVIDIA GPU under Windows. WSL2 behaves like Linux.</td></tr>
     </tbody>
   </table></div>
   <p>Version 0.1 crashed on import on macOS and native Windows because of a GPU-only dependency. Version 0.2 removes that dependency from the import path, and the installer now runs a real solve instead of checking <code>--help</code>.</p>
@@ -198,9 +214,10 @@ plygate screen configs/screen/skin-panel-pass.yaml --out results/</pre>
   <div class="limits">
     <h3>What the design screen does not cover</h3>
     <ul>
-      <li>Notches, holes and bolted joints; impact damage and damage tolerance.</li>
-      <li>Hot/wet and cold conditions and statistical basis values, beyond a single strength knockdown you supply.</li>
-      <li>Ply drops, tapers, free-edge and through-thickness stresses; curved panels, stiffeners and postbuckling.</li>
+      <li>Notches, holes, bolted and bonded joints; impact damage and damage tolerance.</li>
+      <li>Environmental conditions and basis values you have not supplied: the built-in sets are public data for a few materials, not your allowables.</li>
+      <li>Free-edge and through-thickness stresses, including at ply drops (the zone check applies rules, not an analysis); curved panels; postbuckling.</li>
+      <li>Sandwich core crushing, the face-to-core bond, inserts and ramps; stiffener run-outs and skin-stiffener separation.</li>
       <li>Thick laminates: below a span-to-thickness ratio of 20 it declines to give a buckling margin.</li>
       <li>Strength after the first ply fails. With mean lamina strengths it is not conservative in compression; see <a href="evidence.html#strength">the evidence</a>.</li>
     </ul>
@@ -210,7 +227,7 @@ plygate screen configs/screen/skin-panel-pass.yaml --out results/</pre>
       <li>Its limits are measured facts about one solver and one checkpoint, not general composite-engineering constants.</li>
     </ul>
   </div>
-  <p>The mechanics defaults (factor of safety, failure criterion, rule severities, thickness thresholds) come from public handbooks. They are settings, and the group that owns your analysis methods should review and set them before the screen is used as a gate.</p>
+  <p>The mechanics defaults (factor of safety, failure criterion, rule severities, thickness thresholds, the sandwich wrinkling coefficient, the crippling curves, the zone rules) come from public handbooks. They are settings, and the group that owns your analysis methods should review and set them before the screen is used as a gate. <a href="guide.html#review">The list to review</a>.</p>
 </section>
 
 </div></main>
@@ -221,7 +238,7 @@ plygate screen configs/screen/skin-panel-pass.yaml --out results/</pre>
   <p>Drape preview built on the <a href="https://zhoujingyu.com/nedo/">NeDO learned optimizer</a>
   (Zhou, Zhou, Cao, Macklin, Chen; Apache-2.0) and the
   <a href="https://github.com/sunkencity999/nedo-experiments">nedo-experiments</a> research series.
-  PlyGate v0.2.0 · Apache License 2.0. This site is generated by
+  PlyGate v0.3.0 · Apache License 2.0. This site is generated by
   <code>scripts/build_site.py</code>.</p>
 </div></footer>
 <script src="site.js"></script>

@@ -1,0 +1,541 @@
+{
+  "schema_version": "2.0",
+  "report_type": "plygate.screening_report",
+  "kind": "zone_check",
+  "disclaimer": "PlyGate is a preview-grade pre-screen that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. This screening report is NEVER FAA certification evidence.",
+  "config_name": "wing-skin-zones",
+  "provenance": {
+    "run_id": "9b8affff6f934bfb947d29fd6d24f17f",
+    "created_utc": "2026-12-14T04:38:54Z",
+    "plygate_version": "0.3.0",
+    "git_commit": "3271318e3a5b",
+    "python": "3.13.18",
+    "platform": "Darwin arm64",
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.17.1",
+      "PyYAML": "6.0.4"
+    },
+    "config_file": "wing-skin-zones.yaml",
+    "config_sha256": "2ca4195c4bcd0c5a41eff647dab026af8c16396479b7f89cd075a68f4ca592ab"
+  },
+  "config": {
+    "zones": {
+      "root": "[45/-45/0_2/90/45/-45/90/0/90]s",
+      "mid": "[45/-45/0/90/45/-45/0/90]s",
+      "tip": "[45/-45/0/90/45/-45]s"
+    },
+    "transitions": [
+      {
+        "between": [
+          "root",
+          "mid"
+        ],
+        "length_mm": 40.0,
+        "direction": "primary"
+      },
+      {
+        "between": [
+          "mid",
+          "tip"
+        ],
+        "length_mm": 20.0,
+        "direction": "primary"
+      }
+    ],
+    "rules": {}
+  },
+  "zones": [
+    {
+      "name": "root",
+      "ply_count": 20,
+      "thickness_mm": 3.658,
+      "stacking_sequence": "[45/-45/0_2/90/45/-45/90/0/90]s",
+      "symmetric": true,
+      "balanced": true,
+      "nuxy": 0.247,
+      "layup_rule_findings": []
+    },
+    {
+      "name": "mid",
+      "ply_count": 16,
+      "thickness_mm": 2.9264,
+      "stacking_sequence": "[45/-45/0/90/45/-45/0/90]s",
+      "symmetric": true,
+      "balanced": true,
+      "nuxy": 0.3148,
+      "layup_rule_findings": []
+    },
+    {
+      "name": "tip",
+      "ply_count": 12,
+      "thickness_mm": 2.1948,
+      "stacking_sequence": "[45/-45/0/90/45/-45]s",
+      "symmetric": true,
+      "balanced": true,
+      "nuxy": 0.4458,
+      "layup_rule_findings": []
+    }
+  ],
+  "transitions": [
+    {
+      "between": [
+        "root",
+        "mid"
+      ],
+      "thicker": "root",
+      "thinner": "mid",
+      "plies": {
+        "root": 20,
+        "mid": 16
+      },
+      "plies_dropped": 4,
+      "plies_not_continuous": 0,
+      "matched_by": "stacking order",
+      "dropped": [
+        {
+          "ply": 3,
+          "angle_deg": 0.0,
+          "label": "ply 3 (0\u00b0)"
+        },
+        {
+          "ply": 8,
+          "angle_deg": 90.0,
+          "label": "ply 8 (90\u00b0)"
+        },
+        {
+          "ply": 13,
+          "angle_deg": 90.0,
+          "label": "ply 13 (90\u00b0)"
+        },
+        {
+          "ply": 17,
+          "angle_deg": 0.0,
+          "label": "ply 17 (0\u00b0)"
+        }
+      ],
+      "not_continuous": [],
+      "taper": {
+        "thickness_change_mm": 0.7316,
+        "drop_stations": 4,
+        "plies_per_drop": 1,
+        "taper_ratio_required": 20.0,
+        "length_needed_mm": 20.4,
+        "direction": "primary",
+        "length_mm": 40.0,
+        "taper_ratio": 54.67
+      },
+      "rules": [
+        {
+          "id": "continuity",
+          "status": "pass",
+          "message": "every ply of 'mid' continues into 'root'; 4 plies are dropped",
+          "source": "common reading of MIL-HDBK-17-3F A-15 (add between continuous plies); not stated as a rule in either handbook"
+        },
+        {
+          "id": "surface_plies",
+          "status": "pass",
+          "message": "the surface plies are continuous",
+          "source": "MIL-HDBK-17-3F A-15; Bailie et al. Guideline 35"
+        },
+        {
+          "id": "adjacent_drops",
+          "status": "pass",
+          "message": "no two dropped plies are next to each other",
+          "source": "MIL-HDBK-17-3F A-25"
+        },
+        {
+          "id": "angle_pairs",
+          "status": "pass",
+          "message": "no angle plies are dropped",
+          "source": "Bailie et al. Guideline 34"
+        },
+        {
+          "id": "symmetry",
+          "status": "pass",
+          "message": "both laminates are symmetric",
+          "source": "MIL-HDBK-17-3F A-15 and A-26"
+        },
+        {
+          "id": "poisson_mismatch",
+          "status": "pass",
+          "message": "Poisson's ratio 0.247 in 'root' and 0.315 in 'mid': a difference of 0.068 against a limit of 0.1",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.2 item 8; Bailie et al. Guideline 14",
+          "difference": 0.0678
+        },
+        {
+          "id": "taper",
+          "status": "pass",
+          "message": "the transition is 40 mm long (54.7:1) and needs at least 20.4 mm: 14.6 mm for 20:1 on a thickness change of 0.732 mm across the primary load direction, and 20.4 mm for 4 drop stations of at most 1 ply set 5.1 mm apart",
+          "source": "Bailie et al. Guideline 33; MIL-HDBK-17-3F A-25 and A-26",
+          "thickness_change_mm": 0.7316,
+          "drop_stations": 4,
+          "plies_per_drop": 1,
+          "taper_ratio_required": 20.0,
+          "length_needed_mm": 20.4,
+          "direction": "primary",
+          "length_mm": 40.0,
+          "taper_ratio": 54.67
+        }
+      ],
+      "status": "pass"
+    },
+    {
+      "between": [
+        "mid",
+        "tip"
+      ],
+      "thicker": "mid",
+      "thinner": "tip",
+      "plies": {
+        "mid": 16,
+        "tip": 12
+      },
+      "plies_dropped": 4,
+      "plies_not_continuous": 0,
+      "matched_by": "stacking order",
+      "dropped": [
+        {
+          "ply": 7,
+          "angle_deg": 0.0,
+          "label": "ply 7 (0\u00b0)"
+        },
+        {
+          "ply": 8,
+          "angle_deg": 90.0,
+          "label": "ply 8 (90\u00b0)"
+        },
+        {
+          "ply": 9,
+          "angle_deg": 90.0,
+          "label": "ply 9 (90\u00b0)"
+        },
+        {
+          "ply": 10,
+          "angle_deg": 0.0,
+          "label": "ply 10 (0\u00b0)"
+        }
+      ],
+      "not_continuous": [],
+      "taper": {
+        "thickness_change_mm": 0.7316,
+        "drop_stations": 4,
+        "plies_per_drop": 1,
+        "taper_ratio_required": 20.0,
+        "length_needed_mm": 20.4,
+        "direction": "primary",
+        "length_mm": 20.0,
+        "taper_ratio": 27.34
+      },
+      "rules": [
+        {
+          "id": "continuity",
+          "status": "pass",
+          "message": "every ply of 'tip' continues into 'mid'; 4 plies are dropped",
+          "source": "common reading of MIL-HDBK-17-3F A-15 (add between continuous plies); not stated as a rule in either handbook"
+        },
+        {
+          "id": "surface_plies",
+          "status": "pass",
+          "message": "the surface plies are continuous",
+          "source": "MIL-HDBK-17-3F A-15; Bailie et al. Guideline 35"
+        },
+        {
+          "id": "adjacent_drops",
+          "status": "marginal",
+          "message": "dropped plies are next to each other in 'mid': plies 7 to 10",
+          "source": "MIL-HDBK-17-3F A-25",
+          "groups": [
+            [
+              7,
+              10
+            ]
+          ]
+        },
+        {
+          "id": "angle_pairs",
+          "status": "pass",
+          "message": "no angle plies are dropped",
+          "source": "Bailie et al. Guideline 34"
+        },
+        {
+          "id": "symmetry",
+          "status": "pass",
+          "message": "both laminates are symmetric",
+          "source": "MIL-HDBK-17-3F A-15 and A-26"
+        },
+        {
+          "id": "poisson_mismatch",
+          "status": "marginal",
+          "message": "Poisson's ratio 0.315 in 'mid' and 0.446 in 'tip': a difference of 0.131 against a limit of 0.1",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.2 item 8; Bailie et al. Guideline 14",
+          "difference": 0.131
+        },
+        {
+          "id": "taper",
+          "status": "marginal",
+          "message": "the transition is 20 mm long (27.3:1) and needs at least 20.4 mm: 14.6 mm for 20:1 on a thickness change of 0.732 mm across the primary load direction, and 20.4 mm for 4 drop stations of at most 1 ply set 5.1 mm apart",
+          "source": "Bailie et al. Guideline 33; MIL-HDBK-17-3F A-25 and A-26",
+          "thickness_change_mm": 0.7316,
+          "drop_stations": 4,
+          "plies_per_drop": 1,
+          "taper_ratio_required": 20.0,
+          "length_needed_mm": 20.4,
+          "direction": "primary",
+          "length_mm": 20.0,
+          "taper_ratio": 27.34
+        }
+      ],
+      "status": "marginal"
+    }
+  ],
+  "ply_map": [
+    {
+      "ply": 1,
+      "angle_deg": 45.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": true,
+        "tip": true
+      }
+    },
+    {
+      "ply": 2,
+      "angle_deg": -45.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": true,
+        "tip": true
+      }
+    },
+    {
+      "ply": 3,
+      "angle_deg": 0.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": false,
+        "tip": false
+      }
+    },
+    {
+      "ply": 4,
+      "angle_deg": 0.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": true,
+        "tip": true
+      }
+    },
+    {
+      "ply": 5,
+      "angle_deg": 90.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": true,
+        "tip": true
+      }
+    },
+    {
+      "ply": 6,
+      "angle_deg": 45.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": true,
+        "tip": true
+      }
+    },
+    {
+      "ply": 7,
+      "angle_deg": -45.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": true,
+        "tip": true
+      }
+    },
+    {
+      "ply": 8,
+      "angle_deg": 90.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": false,
+        "tip": false
+      }
+    },
+    {
+      "ply": 9,
+      "angle_deg": 0.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": true,
+        "tip": false
+      }
+    },
+    {
+      "ply": 10,
+      "angle_deg": 90.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": true,
+        "tip": false
+      }
+    },
+    {
+      "ply": 11,
+      "angle_deg": 90.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": true,
+        "tip": false
+      }
+    },
+    {
+      "ply": 12,
+      "angle_deg": 0.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": true,
+        "tip": false
+      }
+    },
+    {
+      "ply": 13,
+      "angle_deg": 90.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": false,
+        "tip": false
+      }
+    },
+    {
+      "ply": 14,
+      "angle_deg": -45.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": true,
+        "tip": true
+      }
+    },
+    {
+      "ply": 15,
+      "angle_deg": 45.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": true,
+        "tip": true
+      }
+    },
+    {
+      "ply": 16,
+      "angle_deg": 90.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": true,
+        "tip": true
+      }
+    },
+    {
+      "ply": 17,
+      "angle_deg": 0.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": false,
+        "tip": false
+      }
+    },
+    {
+      "ply": 18,
+      "angle_deg": 0.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": true,
+        "tip": true
+      }
+    },
+    {
+      "ply": 19,
+      "angle_deg": -45.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": true,
+        "tip": true
+      }
+    },
+    {
+      "ply": 20,
+      "angle_deg": 45.0,
+      "label": null,
+      "present": {
+        "root": true,
+        "mid": true,
+        "tip": true
+      }
+    }
+  ],
+  "checks": {
+    "transitions": {
+      "status": "marginal",
+      "count": 2,
+      "pass": 1,
+      "marginal": 1,
+      "fail": 0
+    }
+  },
+  "rules": {
+    "continuity": "fail",
+    "surface_plies": "fail",
+    "adjacent_drops": "marginal",
+    "angle_pairs": "marginal",
+    "symmetry": "marginal",
+    "poisson_mismatch": "marginal",
+    "taper": "marginal",
+    "max_poisson_mismatch": 0.1,
+    "taper_ratio_primary": 20.0,
+    "taper_ratio_secondary": 10.0,
+    "max_plies_per_drop": 2,
+    "max_drop_thickness_mm": 0.25,
+    "min_drop_spacing_mm": 5.1
+  },
+  "envelope": {
+    "status": "ok",
+    "findings": [
+      {
+        "severity": "info",
+        "check": "ply_identity",
+        "message": "the plies carry no names, so they were matched between zones in stacking order. Where several plies of the same angle could be the one dropped, the choice that best satisfies the rules was assumed. A ply table or PCOMPG cards remove the guess"
+      }
+    ]
+  },
+  "not_covered": [
+    "where on the part the drops are: not in fastener patterns (MIL-HDBK-17-3F A-16) and not across spar, rib or frame flanges (A-27)",
+    "interlaminar stress and delamination at the drops: this is a rules check, not an analysis",
+    "the order in which the plies are dropped along the transition and the shape of each ply boundary",
+    "the layup design rules of each zone: they are listed here for information and get their own verdict from the design screen (plygate screen)"
+  ],
+  "verdict": "MARGINAL",
+  "reasons": [
+    "mid to tip: dropped plies are next to each other in 'mid': plies 7 to 10",
+    "mid to tip: Poisson's ratio 0.315 in 'mid' and 0.446 in 'tip': a difference of 0.131 against a limit of 0.1",
+    "mid to tip: the transition is 20 mm long (27.3:1) and needs at least 20.4 mm: 14.6 mm for 20:1 on a thickness change of 0.732 mm across the primary load direction, and 20.4 mm for 4 drop stations of at most 1 ply set 5.1 mm apart"
+  ],
+  "exit_code": 2
+}

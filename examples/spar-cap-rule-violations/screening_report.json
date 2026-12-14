@@ -5,19 +5,19 @@
   "disclaimer": "PlyGate is a preview-grade pre-screen that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. This screening report is NEVER FAA certification evidence.",
   "config_name": "spar-cap-rule-violations",
   "provenance": {
-    "run_id": "6cf3579bc96f45fbbaf31a3fe3170cf8",
-    "created_utc": "2026-12-14T01:59:39Z",
-    "plygate_version": "0.2.0",
-    "git_commit": "6e13eb5059a2",
+    "run_id": "88d62d4126c542d380822f350ee86024",
+    "created_utc": "2026-12-14T04:38:53Z",
+    "plygate_version": "0.3.0",
+    "git_commit": "3271318e3a5b",
     "python": "3.13.18",
     "platform": "Darwin arm64",
     "packages": {
       "numpy": "2.5.5",
-      "scipy": "1.18.1",
+      "scipy": "1.17.1",
       "PyYAML": "6.0.4"
     },
     "config_file": "spar-cap-rule-violations.yaml",
-    "config_sha256": "a308682b2aa9d276d987f0da6cad4fb282785eebbb8b86b43232810dd03d0e2a"
+    "config_sha256": "a62f4d0e2d17acb2d3b3d0d0a5b759a33c285a1c285c0eb1324d1b5294567109"
   },
   "config": {
     "name": "spar-cap-rule-violations",
@@ -71,12 +71,23 @@
         "yt_mpa": 64.1,
         "yc_mpa": 285.7,
         "s12_mpa": 91.1,
-        "density_kg_m3": 0.0,
-        "description": "Hexcel IM7/8552 unidirectional tape, NCAMP qualification data, room temperature dry",
-        "source": "NCAMP NCP-RP-2009-028 Rev B (2019), Hexcel 8552 IM7 Unidirectional Prepreg statistical analysis report, Table 3-1 and Section 4 (approved for public release). https://www.wichita.edu/industry_and_defense/NIAR/Documents/NCP-RP-2009-028-Rev-B-HEXCEL-8552-IM7-Uni-SAR-4-16-2019.pdf",
-        "basis": "RTD (70 F) MEAN values, normalized to 0.0072 in ply thickness. Not B-basis: the same report gives B-basis values for most properties."
+        "density_kg_m3": 1580.0,
+        "description": "Hexcel IM7/8552 unidirectional tape, NCAMP qualification data, mean values; room temperature dry, with cold-dry and hot-wet conditions",
+        "source": "NCAMP NCP-RP-2009-028 Rev B (2019), Hexcel 8552 IM7 Unidirectional Prepreg statistical analysis report, Tables 3-1, 3-3 and Section 4 (approved for public release). https://www.wichita.edu/industry_and_defense/NIAR/Documents/NCP-RP-2009-028-Rev-B-HEXCEL-8552-IM7-Uni-SAR-4-16-2019.pdf",
+        "basis": "RTD (70 F) MEAN values, normalized to 0.0072 in ply thickness. Not B-basis: see IM7/8552-B-basis.",
+        "alpha1_per_c": null,
+        "alpha2_per_c": null,
+        "condition": "RTD",
+        "temperature_c": 21.1,
+        "design_strain_microstrain": null,
+        "conditions_available": [
+          "RTD",
+          "CTD",
+          "ETW"
+        ]
       }
     },
+    "materials_by_condition": null,
     "panel_mm": {
       "a": 500.0,
       "b": 150.0,
@@ -91,9 +102,16 @@
         "nxy": 0.0,
         "mx": 0.0,
         "my": 0.0,
-        "mxy": 0.0
+        "mxy": 0.0,
+        "qx": 0.0,
+        "qy": 0.0
       }
     ],
+    "loads_file": null,
+    "condition": null,
+    "sandwich": null,
+    "stiffened": null,
+    "thermal": null,
     "criteria": {
       "failure": "tsai_wu",
       "factor_of_safety": 1.5,
@@ -127,7 +145,7 @@
       "0": 60.0,
       "45": 20.0
     },
-    "areal_mass_kg_m2": null,
+    "areal_mass_kg_m2": 2.8898,
     "engineering_constants": {
       "Ex_gpa": 102.8857,
       "Ey_gpa": 22.106,
@@ -140,16 +158,16 @@
       [
         210200.432,
         31537.469,
-        -0.0
+        0.0
       ],
       [
         31537.469,
         45163.627,
-        -0.0
+        0.0
       ],
       [
-        -0.0,
-        -0.0,
+        0.0,
+        0.0,
         34907.523
       ]
     ],
@@ -157,16 +175,16 @@
       [
         -0.0,
         -0.0,
-        0.0
+        -0.0
       ],
       [
         -0.0,
         -0.0,
-        0.0
+        -0.0
       ],
       [
-        0.0,
-        0.0,
+        -0.0,
+        -0.0,
         -0.0
       ]
     ],
@@ -186,7 +204,8 @@
         3680.586,
         16777.459
       ]
-    ]
+    ],
+    "condition": "RTD"
   },
   "envelope": {
     "status": "ok",
@@ -202,7 +221,7 @@
           "message": "symmetric about the midplane",
           "source": "MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 1",
           "data": {
-            "b_coupling_ratio": 3.785060678898588e-17
+            "b_coupling_ratio": 1.4193977545869705e-17
           }
         },
         {
@@ -211,8 +230,8 @@
           "message": "balanced: every +\u03b8 ply has a -\u03b8 partner",
           "source": "MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 2",
           "data": {
-            "a16_over_a11": -1.7722562513166125e-17,
-            "a26_over_a22": -1.0310537880679903e-16
+            "a16_over_a11": 1.7722562513166125e-17,
+            "a26_over_a22": 1.0310537880679903e-16
           }
         },
         {
@@ -269,6 +288,12 @@
       "criterion": "tsai_wu",
       "strength_knockdown": 1.0,
       "matrix_failure": "fail",
+      "load_case_count": 1,
+      "governing": {
+        "name": "LC1 axial tension",
+        "margin_of_safety": 2.2223,
+        "status": "pass"
+      },
       "load_cases": [
         {
           "name": "LC1 axial tension",
@@ -306,12 +331,12 @@
           "midplane_strain_microstrain": [
             2125.65,
             -1484.33,
-            0.0
+            -0.0
           ],
           "curvature_per_m": [
             0.0,
             -0.0,
-            -0.0
+            0.0
           ]
         }
       ]
@@ -326,6 +351,8 @@
         "delta": 0.1564
       },
       "status": "pass",
+      "load_case_count": 1,
+      "governing": null,
       "load_cases": [
         {
           "name": "LC1 axial tension",
@@ -340,10 +367,10 @@
     }
   },
   "not_covered": [
-    "notches, holes and bolted joints (bearing, bypass, open-hole strength)",
-    "impact damage and damage tolerance (compression after impact)",
-    "environment and statistical basis, beyond the single strength_knockdown factor",
-    "ply drops, tapers and free-edge interlaminar stresses",
+    "notches, holes and bolted joints (bearing, bypass, open-hole strength), except through the design strain cutoffs you supply",
+    "impact damage and damage tolerance, except through the design strain cutoffs you supply",
+    "moisture swelling, and any environment the material data has no condition for",
+    "ply drops and tapers (`plygate zones` applies the drop-off rules between zones; nothing computes the stresses there) and free-edge interlaminar stresses",
     "curved panels, stiffener interaction and postbuckling",
     "transverse shear and through-thickness stresses",
     "fatigue, creep and manufacturing defects",

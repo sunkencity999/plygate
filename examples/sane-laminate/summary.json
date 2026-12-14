@@ -20,9 +20,9 @@
   "polish": "qs-lbfgs",
   "switch_time_s": 2.0,
   "polish_inner_iterations_total": 0,
-  "wallclock_s": 128.65,
-  "wallclock_learned_s": 124.42,
-  "wallclock_polish_s": 4.24,
+  "wallclock_s": 129.58,
+  "wallclock_learned_s": 125.32,
+  "wallclock_polish_s": 4.26,
   "mean_free_vertex_weight_N": 0.0004647053583539673,
   "res_tol_N_rms": 0.00011617633958849183,
   "fp32_floor_N_rms": 9.294107167079346e-05,
@@ -63,7 +63,7 @@
     "elastic_change_J": -7.348114741034806e-05,
     "distance_rms_m": 5.29181634192355e-05,
     "distance_max_m": 0.0001534081093268469,
-    "wallclock_s": 0.35
+    "wallclock_s": 0.36
   },
   "drape": {
     "center_sag_m": 0.21891,

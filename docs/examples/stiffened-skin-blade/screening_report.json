@@ -1,0 +1,739 @@
+{
+  "schema_version": "2.0",
+  "report_type": "plygate.screening_report",
+  "kind": "design_screen",
+  "disclaimer": "PlyGate is a preview-grade pre-screen that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. This screening report is NEVER FAA certification evidence.",
+  "config_name": "stiffened-skin-blade",
+  "provenance": {
+    "run_id": "ae509c7f24c04fb08a8a5806d3737468",
+    "created_utc": "2026-12-14T04:38:53Z",
+    "plygate_version": "0.3.0",
+    "git_commit": "3271318e3a5b",
+    "python": "3.13.18",
+    "platform": "Darwin arm64",
+    "packages": {
+      "numpy": "2.5.5",
+      "scipy": "1.17.1",
+      "PyYAML": "6.0.4"
+    },
+    "config_file": "stiffened-skin-blade.yaml",
+    "config_sha256": "759bc084d9b366d5a16468dd472107a205cd13b082c0081c42aa4d9fed825cd4"
+  },
+  "config": {
+    "name": "stiffened-skin-blade",
+    "layup": "[45/-45/0/90/45/-45/0/90]s",
+    "stacking_sequence_deg": [
+      45.0,
+      -45.0,
+      0.0,
+      90.0,
+      45.0,
+      -45.0,
+      0.0,
+      90.0,
+      90.0,
+      0.0,
+      -45.0,
+      45.0,
+      90.0,
+      0.0,
+      -45.0,
+      45.0
+    ],
+    "ply_thickness_mm": [
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829,
+      0.1829
+    ],
+    "ply_material": [
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552",
+      "IM7/8552"
+    ],
+    "materials": {
+      "IM7/8552": {
+        "name": "IM7/8552",
+        "e1_gpa": 158.5,
+        "e2_gpa": 8.96,
+        "g12_gpa": 4.69,
+        "nu12": 0.316,
+        "ply_thickness_mm": 0.1829,
+        "xt_mpa": 2501.0,
+        "xc_mpa": 1716.0,
+        "yt_mpa": 64.1,
+        "yc_mpa": 285.7,
+        "s12_mpa": 91.1,
+        "density_kg_m3": 1580.0,
+        "description": "Hexcel IM7/8552 unidirectional tape, NCAMP qualification data, mean values; room temperature dry, with cold-dry and hot-wet conditions",
+        "source": "NCAMP NCP-RP-2009-028 Rev B (2019), Hexcel 8552 IM7 Unidirectional Prepreg statistical analysis report, Tables 3-1, 3-3 and Section 4 (approved for public release). https://www.wichita.edu/industry_and_defense/NIAR/Documents/NCP-RP-2009-028-Rev-B-HEXCEL-8552-IM7-Uni-SAR-4-16-2019.pdf",
+        "basis": "RTD (70 F) MEAN values, normalized to 0.0072 in ply thickness. Not B-basis: see IM7/8552-B-basis.",
+        "alpha1_per_c": null,
+        "alpha2_per_c": null,
+        "condition": "RTD",
+        "temperature_c": 21.1,
+        "design_strain_microstrain": null,
+        "conditions_available": [
+          "RTD",
+          "CTD",
+          "ETW"
+        ]
+      }
+    },
+    "materials_by_condition": null,
+    "panel_mm": null,
+    "loads": [
+      {
+        "name": "compression",
+        "type": "limit",
+        "nx": -300.0,
+        "ny": 0.0,
+        "nxy": 0.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0,
+        "qx": 0.0,
+        "qy": 0.0
+      },
+      {
+        "name": "compression + shear",
+        "type": "limit",
+        "nx": -220.0,
+        "ny": 0.0,
+        "nxy": 70.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0,
+        "qx": 0.0,
+        "qy": 0.0
+      },
+      {
+        "name": "shear",
+        "type": "limit",
+        "nx": 0.0,
+        "ny": 0.0,
+        "nxy": 110.0,
+        "mx": 0.0,
+        "my": 0.0,
+        "mxy": 0.0,
+        "qx": 0.0,
+        "qy": 0.0
+      }
+    ],
+    "loads_file": null,
+    "condition": null,
+    "sandwich": null,
+    "stiffened": {
+      "pitch_mm": 150.0,
+      "length_mm": 600.0,
+      "width_mm": 600.0,
+      "stiffener_count": 4,
+      "end_fixity": 1.0,
+      "stiffener": {
+        "type": "blade",
+        "material": "IM7/8552",
+        "ply_thickness_mm": 0.1829,
+        "layup": "[45/-45/0_3/90/0_3/-45/45]s",
+        "cap_layup": null,
+        "height_mm": 38.0,
+        "fcu_mpa": null
+      }
+    },
+    "thermal": null,
+    "criteria": {
+      "failure": "tsai_wu",
+      "factor_of_safety": 1.5,
+      "buckling_factor_of_safety": 1.5,
+      "strength_knockdown": 1.0,
+      "marginal_margin": 0.1,
+      "matrix_failure": "fail",
+      "design_strain_microstrain": null
+    },
+    "rules": {
+      "symmetric": "marginal",
+      "balanced": "marginal",
+      "ten_percent": "marginal",
+      "max_contiguous": "marginal",
+      "max_percent": "info",
+      "outer_plies_45": "info",
+      "angle_step": "off",
+      "min_percent": 10.0,
+      "max_percent_limit": 60.0,
+      "max_contiguous_plies": 4,
+      "max_angle_step_deg": 45.0
+    },
+    "notes": ""
+  },
+  "laminate": {
+    "ply_count": 16,
+    "thickness_mm": 2.9264,
+    "stacking_sequence": "45/-45/0/90/45/-45/0/90_2/0/-45/45/90/0/-45/45",
+    "percent_by_angle": {
+      "-45": 25.0,
+      "0": 25.0,
+      "45": 25.0,
+      "90": 25.0
+    },
+    "areal_mass_kg_m2": 4.6237,
+    "engineering_constants": {
+      "Ex_gpa": 59.6502,
+      "Ey_gpa": 59.6502,
+      "Gxy_gpa": 22.6845,
+      "nuxy": 0.3148,
+      "Ex_flexural_gpa": 50.5387,
+      "Ey_flexural_gpa": 42.2004
+    },
+    "A_N_per_mm": [
+      [
+        193759.442,
+        60991.756,
+        0.0
+      ],
+      [
+        60991.756,
+        193759.442,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        66383.843
+      ]
+    ],
+    "B_N": [
+      [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        -0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        0.0
+      ]
+    ],
+    "D_N_mm": [
+      [
+        135225.886,
+        57619.424,
+        9201.465
+      ],
+      [
+        57619.424,
+        113142.371,
+        9201.465
+      ],
+      [
+        9201.465,
+        9201.465,
+        61467.494
+      ]
+    ],
+    "condition": "RTD",
+    "stiffened": {
+      "stiffener": "blade",
+      "pitch_mm": 150.0,
+      "length_mm": 600.0,
+      "width_mm": 600.0,
+      "stiffener_count": 4,
+      "walls": [
+        {
+          "name": "blade",
+          "count": 1,
+          "width_mm": 38.0,
+          "thickness_mm": 4.0238,
+          "b_over_t": 9.44,
+          "edges": "one edge free"
+        }
+      ],
+      "skin_share_of_axial_load": 0.635,
+      "axial_stiffness_per_pitch_MN": 41.2336,
+      "bending_stiffness_per_pitch_N_m2": 5833.038,
+      "neutral_axis_above_skin_midsurface_mm": 7.4687,
+      "stiffener_torsion_stiffness_N_m2": 17.4814,
+      "smeared_D11_N_mm": 38886919.1,
+      "areal_mass_with_stiffeners_kg_m2": 6.2343,
+      "note": "the ply count, thickness and moduli above describe the skin"
+    }
+  },
+  "envelope": {
+    "status": "ok",
+    "findings": [
+      {
+        "severity": "info",
+        "check": "stiffened_method",
+        "message": "nx is taken as the running load of the whole panel and is shared between skin and stiffeners at uniform strain; ny and nxy act on the skin. Stiffener walls are treated as simply supported where they join, which is conservative, and crippling uses the MIL-HDBK-17 preliminary-design curves with an estimated compression strength unless fcu_mpa is given"
+      }
+    ]
+  },
+  "checks": {
+    "design_rules": {
+      "status": "pass",
+      "rules": [
+        {
+          "id": "symmetric",
+          "status": "pass",
+          "message": "symmetric about the midplane",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 1",
+          "data": {
+            "b_coupling_ratio": 2.566395547007894e-17
+          }
+        },
+        {
+          "id": "balanced",
+          "status": "pass",
+          "message": "balanced: every +\u03b8 ply has a -\u03b8 partner",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 2",
+          "data": {
+            "a16_over_a11": 0.0,
+            "a26_over_a22": 3.845273563527118e-17
+          }
+        },
+        {
+          "id": "ten_percent",
+          "status": "pass",
+          "message": "at least 10% of plies in each of 0, +45, -45 and 90",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(2) and A-18; Bailie et al. Guideline 4",
+          "data": {
+            "percent_by_direction": {
+              "0": 25.0,
+              "45": 25.0,
+              "-45": 25.0,
+              "90": 25.0
+            },
+            "min_percent": 10.0
+          }
+        },
+        {
+          "id": "max_contiguous",
+          "status": "pass",
+          "message": "no more than 4 adjacent plies of one orientation (longest run: 2)",
+          "source": "MIL-HDBK-17-3F 5.6.5.2.1(3) and A-21; Bailie et al. Guideline 13",
+          "data": {
+            "longest_run": 2,
+            "angle_deg": 90.0,
+            "limit": 4
+          }
+        },
+        {
+          "id": "max_percent",
+          "status": "pass",
+          "message": "no more than 60% of plies in any one direction (largest: 25.0% at -45\u00b0)",
+          "source": "Bailie et al. Guideline 17",
+          "data": {
+            "largest_share_percent": 25.0,
+            "angle_deg": -45.0,
+            "limit": 60.0
+          }
+        },
+        {
+          "id": "outer_plies_45",
+          "status": "pass",
+          "message": "\u00b145 plies on both outer surfaces",
+          "source": "MIL-HDBK-17-3F A-24; Bailie et al. Guideline 7",
+          "data": {
+            "bottom_deg": 45.0,
+            "top_deg": 45.0
+          }
+        }
+      ]
+    },
+    "strength": {
+      "status": "pass",
+      "criterion": "tsai_wu",
+      "strength_knockdown": 1.0,
+      "matrix_failure": "fail",
+      "load_case_count": 3,
+      "governing": {
+        "name": "shear",
+        "margin_of_safety": 3.7482,
+        "status": "pass"
+      },
+      "load_cases": [
+        {
+          "name": "compression",
+          "type": "limit",
+          "status": "pass",
+          "factor_of_safety": 1.5,
+          "strength_ratio": 9.9329,
+          "margin_of_safety": 5.6219,
+          "fiber_strength_ratio": 9.9201,
+          "fiber_margin_of_safety": 5.6134,
+          "critical": {
+            "ply": 14,
+            "angle_deg": 0.0,
+            "location": "bottom",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "fiber",
+            "stress_12_mpa": [
+              -172.982,
+              -0.012,
+              0.0
+            ],
+            "strain_12_microstrain": [
+              -1091.3,
+              343.5,
+              0.0
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 9.9329,
+            "max_stress": 9.9201,
+            "max_strain": 9.9203,
+            "tsai_hill": 9.9205,
+            "hashin": 9.9201
+          },
+          "midplane_strain_microstrain": [
+            -1091.34,
+            343.53,
+            -0.0
+          ],
+          "curvature_per_m": [
+            -0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "compression + shear",
+          "type": "limit",
+          "status": "pass",
+          "factor_of_safety": 1.5,
+          "strength_ratio": 10.6114,
+          "margin_of_safety": 6.0742,
+          "fiber_strength_ratio": 13.5088,
+          "fiber_margin_of_safety": 8.0059,
+          "critical": {
+            "ply": 6,
+            "angle_deg": -45.0,
+            "location": "bottom",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "fiber",
+            "stress_12_mpa": [
+              -127.028,
+              -0.002,
+              -4.935
+            ],
+            "strain_12_microstrain": [
+              -801.4,
+              253.0,
+              -1052.2
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 10.6114,
+            "max_stress": 13.5088,
+            "max_strain": 13.5089,
+            "tsai_hill": 10.9016,
+            "hashin": 13.5088
+          },
+          "midplane_strain_microstrain": [
+            -800.32,
+            251.93,
+            1054.47
+          ],
+          "curvature_per_m": [
+            -0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "name": "shear",
+          "type": "limit",
+          "status": "pass",
+          "factor_of_safety": 1.5,
+          "strength_ratio": 7.1223,
+          "margin_of_safety": 3.7482,
+          "fiber_strength_ratio": 13.2299,
+          "fiber_margin_of_safety": 7.8199,
+          "critical": {
+            "ply": 2,
+            "angle_deg": -45.0,
+            "location": "bottom",
+            "mode": "Tsai-Wu interaction",
+            "mode_class": "matrix",
+            "stress_12_mpa": [
+              -129.706,
+              5.106,
+              0.0
+            ],
+            "strain_12_microstrain": [
+              -828.5,
+              828.5,
+              0.0
+            ]
+          },
+          "strength_ratio_by_criterion": {
+            "tsai_wu": 7.1223,
+            "max_stress": 11.7224,
+            "max_strain": 8.6347,
+            "tsai_hill": 9.0223,
+            "hashin": 11.7224
+          },
+          "midplane_strain_microstrain": [
+            0.0,
+            -0.0,
+            1657.03
+          ],
+          "curvature_per_m": [
+            -0.0,
+            -0.0,
+            -0.0
+          ]
+        }
+      ]
+    },
+    "buckling": {
+      "edges": "simply_supported",
+      "edges_description": "all four edges of the panel simply supported",
+      "span_to_thickness": 51.26,
+      "method": "Rayleigh-Ritz on the skin plate with each stiffener a line of bending stiffness EI and torsional stiffness GJ carrying its own axial force; simply supported on four edges. Within -1% to +6% of the finite-element results of NASA TP-2215 for three blade-stiffened panels",
+      "panel_mm": {
+        "length": 600.0,
+        "width": 600.0
+      },
+      "stiffeners_modelled": 4,
+      "status": "pass",
+      "load_case_count": 3,
+      "governing": {
+        "name": "compression",
+        "margin_of_safety": 0.2696,
+        "status": "pass"
+      },
+      "load_cases": [
+        {
+          "name": "compression",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "status": "pass",
+          "load_factor": 1.9045,
+          "margin_of_safety": 0.2696
+        },
+        {
+          "name": "compression + shear",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "status": "pass",
+          "load_factor": 2.1461,
+          "margin_of_safety": 0.4307
+        },
+        {
+          "name": "shear",
+          "type": "limit",
+          "factor_of_safety": 1.5,
+          "status": "pass",
+          "load_factor": 2.9278,
+          "margin_of_safety": 0.9519
+        }
+      ]
+    },
+    "stiffened": {
+      "status": "pass",
+      "load_case_count": 3,
+      "governing": {
+        "name": "compression",
+        "margin_of_safety": 0.4967,
+        "status": "pass",
+        "mode": "stiffener_buckling"
+      },
+      "methods": {
+        "load_share": "uniform axial strain; each wall carries N = \u03b5 / a11 of its laminate (no transverse load in the walls), as in NASA TP-2215",
+        "stiffener_buckling": "long plate formulas of MIL-HDBK-17-3F: a wall with one edge free, N = 12 D66/b\u00b2 + \u03c0\u00b2 D11/L\u00b2 (Eq. 5.7.1.5); a wall supported on both edges, N = (2\u03c0\u00b2/b\u00b2)[sqrt(D11 D22) + D12 + 2 D66] (Eq. 5.7.1.3)",
+        "crippling": "MIL-HDBK-17-3F curves recommended for preliminary design: Fcc/Fcu = 1.63 (b/t)^-0.717 with one edge free and 11.0 (b/t)^-1.124 with none (Fig. 5.7.2(f), (h)), never above 1; the stiffener value is the area-weighted mean of its walls (Eq. 5.7.2.4). Fcu is the compression strength of the wall laminate at first fiber failure unless the config gives fcu_mpa",
+        "column": "Euler load of one stiffener with its strip of skin, with the Johnson parabola down to the crippling load: MIL-HDBK-17-3F Eq. 5.7.2.6",
+        "panel_buckling": "Rayleigh-Ritz on the skin plate with each stiffener a line of bending stiffness EI and torsional stiffness GJ carrying its own axial force; simply supported on four edges. Within -1% to +6% of the finite-element results of NASA TP-2215 for three blade-stiffened panels",
+        "stiffener_strength": "first-ply failure of each stiffener laminate under its share of the axial load"
+      },
+      "crippling": {
+        "fcc_mpa": 347.93,
+        "walls": [
+          {
+            "wall": "blade",
+            "b_over_t": 9.44,
+            "fcu_mpa": 1067.8,
+            "fcc_over_fcu": 0.3258,
+            "fcc_mpa": 347.9
+          }
+        ]
+      },
+      "column": {
+        "formula": "johnson",
+        "euler_load_kn": 159.916,
+        "crippling_load_kn": 145.763,
+        "critical_load_kn": 112.547,
+        "effective_length_mm": 600.0
+      },
+      "load_cases": [
+        {
+          "name": "compression",
+          "type": "limit",
+          "axial_strain_microstrain": -1091.3,
+          "skin_load_n_mm": -190.505,
+          "stiffener_force_kn": -16.4242,
+          "modes": {
+            "stiffener_strength": {
+              "status": "pass",
+              "margin_of_safety": 4.8819,
+              "load_factor": 8.8228,
+              "factor_of_safety": 1.5,
+              "where": "blade, ply 3 (0\u00b0)",
+              "mode": "Tsai-Wu interaction"
+            },
+            "stiffener_buckling": {
+              "status": "pass",
+              "margin_of_safety": 0.4967,
+              "load_factor": 2.2451,
+              "factor_of_safety": 1.5,
+              "where": "blade"
+            },
+            "crippling": {
+              "status": "pass",
+              "margin_of_safety": 1.1594,
+              "load_factor": 3.2392,
+              "factor_of_safety": 1.5,
+              "stress_mpa": 107.41,
+              "allowable_mpa": 347.93
+            },
+            "column": {
+              "status": "pass",
+              "margin_of_safety": 0.6674,
+              "load_factor": 2.5011,
+              "factor_of_safety": 1.5,
+              "formula": "johnson",
+              "critical_load_kn": 112.547,
+              "applied_load_kn": 45.0
+            }
+          },
+          "status": "pass",
+          "margin_of_safety": 0.4967,
+          "critical_mode": "stiffener_buckling"
+        },
+        {
+          "name": "compression + shear",
+          "type": "limit",
+          "axial_strain_microstrain": -800.3,
+          "skin_load_n_mm": -139.704,
+          "stiffener_force_kn": -12.0444,
+          "modes": {
+            "stiffener_strength": {
+              "status": "pass",
+              "margin_of_safety": 7.0207,
+              "load_factor": 12.0311,
+              "factor_of_safety": 1.5,
+              "where": "blade, ply 3 (0\u00b0)",
+              "mode": "Tsai-Wu interaction"
+            },
+            "stiffener_buckling": {
+              "status": "pass",
+              "margin_of_safety": 1.041,
+              "load_factor": 3.0615,
+              "factor_of_safety": 1.5,
+              "where": "blade"
+            },
+            "crippling": {
+              "status": "pass",
+              "margin_of_safety": 1.9447,
+              "load_factor": 4.4171,
+              "factor_of_safety": 1.5,
+              "stress_mpa": 78.77,
+              "allowable_mpa": 347.93
+            },
+            "column": {
+              "status": "pass",
+              "margin_of_safety": 1.2737,
+              "load_factor": 3.4105,
+              "factor_of_safety": 1.5,
+              "formula": "johnson",
+              "critical_load_kn": 112.547,
+              "applied_load_kn": 33.0
+            }
+          },
+          "status": "pass",
+          "margin_of_safety": 1.041,
+          "critical_mode": "stiffener_buckling"
+        },
+        {
+          "name": "shear",
+          "type": "limit",
+          "axial_strain_microstrain": 0.0,
+          "skin_load_n_mm": 0.0,
+          "stiffener_force_kn": 0.0,
+          "modes": {
+            "stiffener_strength": {
+              "status": "pass",
+              "margin_of_safety": null,
+              "note": "no axial load"
+            },
+            "stiffener_buckling": {
+              "status": "pass",
+              "margin_of_safety": null,
+              "note": "the stiffeners are not in compression"
+            },
+            "crippling": {
+              "status": "pass",
+              "margin_of_safety": null,
+              "note": "the stiffeners are not in compression"
+            },
+            "column": {
+              "status": "pass",
+              "margin_of_safety": null,
+              "note": "the stiffeners are not in compression"
+            }
+          },
+          "status": "pass",
+          "margin_of_safety": null,
+          "critical_mode": null
+        }
+      ]
+    }
+  },
+  "not_covered": [
+    "notches, holes and bolted joints (bearing, bypass, open-hole strength), except through the design strain cutoffs you supply",
+    "impact damage and damage tolerance, except through the design strain cutoffs you supply",
+    "moisture swelling, and any environment the material data has no condition for",
+    "ply drops and tapers (`plygate zones` applies the drop-off rules between zones; nothing computes the stresses there) and free-edge interlaminar stresses",
+    "curved panels",
+    "transverse shear and through-thickness stresses",
+    "fatigue, creep and manufacturing defects",
+    "progressive failure after the first ply fails",
+    "stiffened panel: postbuckling (a skin that buckles is a failure here), skin-stiffener separation and pull-off, stiffener run-outs",
+    "stiffened panel: rolling and distortion of the stiffener cross-section, and the restraint the walls give each other",
+    "stiffened panel: bending and pressure loads, curvature, and the frames or ribs that support the panel"
+  ],
+  "verdict": "PASS",
+  "reasons": [
+    "all checks passed: layup design rules, first-ply failure (tsai-wu) for 3 load case(s), panel buckling, stiffener strength, wall buckling, crippling and column buckling"
+  ],
+  "exit_code": 0
+}

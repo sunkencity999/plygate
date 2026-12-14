@@ -5,15 +5,15 @@
   "disclaimer": "PlyGate is a preview-grade pre-screen that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. This screening report is NEVER FAA certification evidence.",
   "config_name": "sane-laminate",
   "provenance": {
-    "run_id": "1ef28fbc2ab947068ea47dc17d92debb",
-    "created_utc": "2026-12-14T02:01:49Z",
-    "plygate_version": "0.2.0",
-    "git_commit": "6e13eb5059a2",
+    "run_id": "d49feb72df5c45659522c1e160af4d8c",
+    "created_utc": "2026-12-14T04:41:05Z",
+    "plygate_version": "0.3.0",
+    "git_commit": "3271318e3a5b",
     "python": "3.13.18",
     "platform": "Darwin arm64",
     "packages": {
       "numpy": "2.5.5",
-      "scipy": "1.18.1",
+      "scipy": "1.17.1",
       "PyYAML": "6.0.4",
       "torch": "2.15.0",
       "warp-lang": "1.20.1"
@@ -107,7 +107,7 @@
       "elastic_change_J": -7.348114741034806e-05,
       "distance_rms_m": 5.29181634192355e-05,
       "distance_max_m": 0.0001534081093268469,
-      "wallclock_s": 0.35,
+      "wallclock_s": 0.36,
       "note": "New in 0.2 and characterized on the validated scene only: the settled state is kicked by a small random displacement and the polish must bring it back. It can lower a verdict to MARGINAL but never to FAIL."
     },
     "fixed_point": {
@@ -137,7 +137,7 @@
   ],
   "exit_code": 0,
   "runtime": {
-    "wallclock_s": 128.65,
+    "wallclock_s": 129.58,
     "environment": {
       "device": "cpu",
       "torch": "2.15.0",

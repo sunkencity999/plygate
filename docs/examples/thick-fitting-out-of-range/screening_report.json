@@ -5,19 +5,19 @@
   "disclaimer": "PlyGate is a preview-grade pre-screen that protects the validated FEA tools and analyst workflows that produce FAA certification evidence. This screening report is NEVER FAA certification evidence.",
   "config_name": "thick-fitting-out-of-range",
   "provenance": {
-    "run_id": "615be7dd89974e848c29fa6ec239ea94",
-    "created_utc": "2026-12-14T01:59:39Z",
-    "plygate_version": "0.2.0",
-    "git_commit": "6e13eb5059a2",
+    "run_id": "a783f9579125421a97a8e9f81ebe2fbf",
+    "created_utc": "2026-12-14T04:38:53Z",
+    "plygate_version": "0.3.0",
+    "git_commit": "3271318e3a5b",
     "python": "3.13.18",
     "platform": "Darwin arm64",
     "packages": {
       "numpy": "2.5.5",
-      "scipy": "1.18.1",
+      "scipy": "1.17.1",
       "PyYAML": "6.0.4"
     },
     "config_file": "thick-fitting-out-of-range.yaml",
-    "config_sha256": "cbac3b9b275f7ddc8eb04e8fd333330cf3625eb698af327aa5be2df9bb41f4b4"
+    "config_sha256": "e3c062ac91924bc1d6c19271487385f7f7edaa8656dddeb61c775969d5af262d"
   },
   "config": {
     "name": "thick-fitting-out-of-range",
@@ -164,9 +164,18 @@
         "density_kg_m3": 0.0,
         "description": "",
         "source": "",
-        "basis": ""
+        "basis": "",
+        "alpha1_per_c": null,
+        "alpha2_per_c": null,
+        "condition": null,
+        "temperature_c": null,
+        "design_strain_microstrain": null,
+        "conditions_available": [
+          "base"
+        ]
       }
     },
+    "materials_by_condition": null,
     "panel_mm": {
       "a": 180.0,
       "b": 90.0,
@@ -181,9 +190,16 @@
         "nxy": 0.0,
         "mx": 0.0,
         "my": 0.0,
-        "mxy": 0.0
+        "mxy": 0.0,
+        "qx": 0.0,
+        "qy": 0.0
       }
     ],
+    "loads_file": null,
+    "condition": null,
+    "sandwich": null,
+    "stiffened": null,
+    "thermal": null,
     "criteria": {
       "failure": "max_strain",
       "factor_of_safety": 1.5,
@@ -250,7 +266,7 @@
     ],
     "B_N": [
       [
-        0.0,
+        -0.0,
         0.0,
         -0.0
       ],
@@ -303,7 +319,7 @@
           "message": "symmetric about the midplane",
           "source": "MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 1",
           "data": {
-            "b_coupling_ratio": 8.881154023614777e-17
+            "b_coupling_ratio": 2.7940709287776826e-17
           }
         },
         {
@@ -312,8 +328,8 @@
           "message": "balanced: every +\u03b8 ply has a -\u03b8 partner",
           "source": "MIL-HDBK-17-3F 5.6.5.2.1(4); Bailie et al. Guideline 2",
           "data": {
-            "a16_over_a11": 1.5531841140085315e-17,
-            "a26_over_a22": 5.241996384778795e-17
+            "a16_over_a11": 4.6595523420255945e-17,
+            "a26_over_a22": 8.348364612795858e-17
           }
         },
         {
@@ -370,6 +386,12 @@
       "criterion": "max_strain",
       "strength_knockdown": 0.8,
       "matrix_failure": "fail",
+      "load_case_count": 1,
+      "governing": {
+        "name": "LC1 compression",
+        "margin_of_safety": 1.1535,
+        "status": "pass"
+      },
       "load_cases": [
         {
           "name": "LC1 compression",
@@ -381,20 +403,20 @@
           "fiber_strength_ratio": 2.1533,
           "fiber_margin_of_safety": 1.1533,
           "critical": {
-            "ply": 2,
+            "ply": 39,
             "angle_deg": 0.0,
-            "location": "bottom",
+            "location": "top",
             "mode": "fiber compression strain",
             "mode_class": "fiber",
             "stress_12_mpa": [
               -520.144,
               -0.212,
-              0.0
+              -0.0
             ],
             "strain_12_microstrain": [
               -3467.2,
               1086.1,
-              0.0
+              -0.0
             ]
           },
           "strength_ratio_by_criterion": {
@@ -407,11 +429,11 @@
           "midplane_strain_microstrain": [
             -3467.17,
             1086.06,
-            -0.0
+            0.0
           ],
           "curvature_per_m": [
-            0.0,
             -0.0,
+            0.0,
             -0.0
           ]
         }
@@ -419,6 +441,13 @@
     },
     "design_strain": {
       "status": "pass",
+      "source": "config",
+      "load_case_count": 1,
+      "governing": {
+        "name": "LC1 compression",
+        "margin_of_safety": 0.2979,
+        "status": "pass"
+      },
       "load_cases": [
         {
           "name": "LC1 compression",
@@ -448,10 +477,10 @@
     }
   },
   "not_covered": [
-    "notches, holes and bolted joints (bearing, bypass, open-hole strength)",
-    "impact damage and damage tolerance (compression after impact)",
-    "environment and statistical basis, beyond the single strength_knockdown factor",
-    "ply drops, tapers and free-edge interlaminar stresses",
+    "notches, holes and bolted joints (bearing, bypass, open-hole strength), except through the design strain cutoffs you supply",
+    "impact damage and damage tolerance, except through the design strain cutoffs you supply",
+    "moisture swelling, and any environment the material data has no condition for",
+    "ply drops and tapers (`plygate zones` applies the drop-off rules between zones; nothing computes the stresses there) and free-edge interlaminar stresses",
     "curved panels, stiffener interaction and postbuckling",
     "transverse shear and through-thickness stresses",
     "fatigue, creep and manufacturing defects",

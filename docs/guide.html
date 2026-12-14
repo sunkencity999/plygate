@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlyGate guides: loads, environments, sandwich, stiffened panels and zones</title>
+<meta name="description" content="Load cases from the finite element model, hot-wet design values, cure stress, sandwich and stiffened panels, a search that repairs a failing layup, Nastran and ply-table exchange, and ply drop-off rules between zones.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="topnav"><div class="wrap">
+  <a class="brand" href="index.html">PlyGate</a>
+  <nav aria-label="Site"><a href="index.html">Overview</a><a href="playground.html">Try it</a><a href="tutorial.html">Tutorial</a><a href="guide.html" aria-current="page">Guides</a><a href="evidence.html">Evidence</a><a href="reference.html">Reference</a></nav>
+  <span class="ver">v0.3.0</span>
+</div></div>
+<header class="pagehead"><div class="wrap">
+  <h1>Guides: from one panel to a part</h1>
+  <p>Load cases from the finite element model, hot-wet and cold design values, cure stress, sandwich and stiffened panels, a search that repairs a failing layup, layups in and out of Nastran and ply tables, and the rules for where plies end between zones.</p>
+</div></header>
+
+<main><div class="wrap">
+
+<div class="tip"><p><strong>New to PlyGate?</strong> Start with the <a href="tutorial.html">tutorial</a>: install, first screen, reading the report. Each guide below builds on a design-screen config and takes a few minutes.</p></div>
+
+<div class="toc"><strong>On this page</strong>
+<ol>
+  <li><a href="#loads">Loads from the finite element model</a></li>
+  <li><a href="#environment">Hot-wet, cold and basis values</a></li>
+  <li><a href="#thermal">Cure and temperature</a></li>
+  <li><a href="#sandwich">Sandwich panels</a></li>
+  <li><a href="#stiffened">Stiffened panels</a></li>
+  <li><a href="#suggest">Make a failing layup pass</a></li>
+  <li><a href="#exchange">Layups in and out: Nastran and ply tables</a></li>
+  <li><a href="#zones">Zone-to-zone rules</a></li>
+  <li><a href="#review">What your stress group should review</a></li>
+</ol></div>
+
+<section id="loads" class="tstep">
+  <div class="kicker">Guide 1</div>
+  <h2>Loads from the finite element model</h2>
+  <p>A panel is sized by its worst load case, and the load cases come from the model. Put them in a table with one row per panel and load case, and point the config at it. The report then ranks the cases and names the one that governs each check.</p>
+  <pre class="code"><span class="c"># wing-skin-loads.csv: N/mm and N, tension positive, in the laminate axes</span>
+panel,load_case,type,condition,nx,ny,nxy,mx
+wing-skin-loads-table,LC101 pull-up 2.5 g,limit,RTD,-52,-4,14,
+wing-skin-loads-table,LC201 pull-up 2.5 g hot wet,limit,ETW,-52,-4,14,
+wing-skin-loads-table,LC901 crash landing,ultimate,RTD,-70,0,0,1.5
+outboard-skin,LC101 pull-up 2.5 g,limit,RTD,-31,-2,9,</pre>
+  <pre class="code">name: wing-skin-loads-table       <span class="c"># uses the rows whose panel is this name</span>
+material: IM7/8552
+layup: "[45/-45/0/90]2s"
+panel: {a_mm: 600, b_mm: 200}
+loads_file: wing-skin-loads.csv   <span class="c"># or {path: ..., panel: P101, units: lbf_in}</span></pre>
+  <pre class="code">plygate screen configs/screen/wing-skin-loads-table.yaml --out results/
+plygate batch candidates/ --loads all-panels.csv --all-panels     <span class="c"># every config against every panel</span></pre>
+  <p><strong>Straight from Nastran.</strong> <code>plygate f06-loads</code> reads the shell element force tables of a printed output file (<code>FORCE(PRINT)</code> for CQUAD4, CQUAD8, CQUADR, CTRIA3, CTRIA6, CTRIAR), averages them over the elements you assign to each panel, and writes the loads table, one load case per subcase.</p>
+  <pre class="code"><span class="c"># panels.csv</span>
+panel,elements
+skin-bay,1001 THRU 1024
+rib-web,2001 2002 2003
+
+plygate f06-loads run.f06 --panels panels.csv --out loads.csv      <span class="c"># --reduce elements: one case per element</span></pre>
+  <div class="caution"><p><strong>Check the axes and the signs.</strong> Nastran prints forces in the element or material axes: x must be the layup's 0° direction. Its bending moments have the opposite sign to laminate theory; the converter flips them, and that was checked against the stress table of the same output file. The model's units are yours to state (<code>units: n_mm</code>, <code>lbf_in</code> or <code>n_m</code>). The reader takes the printed text only; it does not read OP2 or HDF5 files.</p></div>
+  <p><a href="examples/wing-skin-loads-table/report.html">Open the example report</a>: nine load cases in three environments, lowest margins first.</p>
+</section>
+
+<section id="environment" class="tstep">
+  <div class="kicker">Guide 2</div>
+  <h2>Hot-wet, cold and basis values</h2>
+  <p>A laminate is not sized on room-temperature mean strengths. A material can carry one property set per environmental condition, and each load case names the condition it is checked in. The built-in IM7/8552 entries have room-temperature dry (RTD), cold dry (CTD) and hot wet (ETW) sets from the public NCAMP reports, as mean values and as B-basis strengths.</p>
+  <pre class="code">material: IM7/8552-B-basis        <span class="c"># B-basis strengths, mean moduli</span>
+condition: ETW                    <span class="c"># default condition for every load case</span>
+loads:
+  - {name: pull-up hot wet, nx: -52, nxy: 14}
+  - {name: pull-up cold, nx: -52, nxy: 14, condition: CTD}</pre>
+  <p>Your own library takes the same form. A condition overrides only the properties that change, and can carry laminate design strain cutoffs (for open-hole and impact damage, which the screen does not model):</p>
+  <pre class="code">materials:
+  my-tape:
+    condition: RTD
+    e1_gpa: 150.0
+    <span class="c"># ... the rest of the room-temperature set</span>
+    conditions:
+      ETW:
+        temperature_c: 82
+        e2_gpa: 7.1
+        g12_gpa: 3.4
+        xc_mpa: 1050
+        s12_mpa: 60
+        design_strain: {tension: 5000, compression: 3600, shear: 7500}   <span class="c"># microstrain</span></pre>
+  <div class="caution"><p><strong>The built-in sets are public data, not your allowables.</strong> The NCAMP B-basis values for fiber compression and shear are estimates that the report itself flags, and they are for one cure cycle and ply thickness. A program screens with its own controlled data through <code>material_file:</code>; nothing in PlyGate ships or infers it.</p></div>
+</section>
+
+<section id="thermal" class="tstep">
+  <div class="kicker">Guide 3</div>
+  <h2>Cure and temperature</h2>
+  <p>Plies shrink differently along and across the fibers, so a laminate cured hot carries stress before any load is applied, and an unsymmetric one curves. Give the material its expansion coefficients and say what the temperatures are; the screen adds the residual stress to every load case and estimates the warp.</p>
+  <pre class="code">material:
+  name: my-tape
+  <span class="c"># ... moduli and strengths</span>
+  alpha1_per_c: 0.02e-6           <span class="c"># along the fibers</span>
+  alpha2_per_c: 22.5e-6           <span class="c"># across them</span>
+thermal:
+  cure_temperature_c: 177         <span class="c"># taken as the stress-free temperature</span>
+  service_temperature_c: 21       <span class="c"># or give delta_t_c directly, or per load case</span></pre>
+  <p>The report gains a temperature table: the laminate's own expansion coefficients, the share of first-ply strength the residual stress uses in each condition, and for an unsymmetric stack the curvature and a warp estimate over the panel.</p>
+  <div class="caution"><p><strong>This is the linear elastic estimate, and it is severe.</strong> It takes the cure temperature as stress-free and ignores the stress that relaxes during cooling and with moisture, so it over-states residual stress, by a factor your stress group will have a view on. The buckling check treats the panel as free to expand. The built-in aerospace materials carry no expansion coefficients because their public reports give none. <a href="examples/patch-thermal-warp/report.html">Example report</a>: a [0<sub>2</sub>/90<sub>2</sub>] patch where cooling alone uses two thirds of the transverse strength, so a small handling load fails it, and which warps.</p></div>
+</section>
+
+<section id="sandwich" class="tstep">
+  <div class="kicker">Guide 4</div>
+  <h2>Sandwich panels</h2>
+  <p>Add a <code>sandwich:</code> section and the <code>layup</code> becomes one face, written from its outer surface toward the core. The other face is its mirror image unless you give <code>top_face</code>.</p>
+  <pre class="code">name: floor-panel-sandwich
+material: IM7/8552
+layup: "[45/-45/0/90]"            <span class="c"># one face, outer ply first</span>
+sandwich:
+  core: HRH10-3.0-1/8             <span class="c"># from `plygate cores`, or an inline mapping, or core_file:</span>
+  core_thickness_mm: 12.7
+  ribbon_direction: x             <span class="c"># the core's stiffer (L) direction</span>
+panel: {a_mm: 600, b_mm: 400}
+loads:
+  - {name: edge compression, nx: -120}
+  - {name: pressure, panel centre, mx: 400, my: 250}
+  - {name: pressure, panel edge, qx: 6, qy: 4}      <span class="c"># transverse shear, N/mm</span></pre>
+  <p>The screen then checks, for every load case:</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Check</th><th>What it is</th></tr></thead>
+    <tbody>
+      <tr><td>Face strength</td><td>First-ply failure of the faces at their true distance apart.</td></tr>
+      <tr><td>Panel buckling</td><td>With the core's shear flexibility. The report also shows the factor a core that did not shear would give, so the cost of the core is visible.</td></tr>
+      <tr><td>Face wrinkling</td><td>The compressed face buckling into the core at a short wavelength.</td></tr>
+      <tr><td>Intracell buckling</td><td>The face dimpling into a honeycomb cell.</td></tr>
+      <tr><td>Shear crimping</td><td>The core shearing in a short-wave panel instability.</td></tr>
+      <tr><td>Core shear</td><td>Transverse shear stress against the core's L and W strengths, where a load case gives <code>qx</code>, <code>qy</code>.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="caution"><p><strong>The wrinkling coefficient is a decision, not a constant.</strong> PlyGate uses the lower-bound 0.33 of the NASA sandwich design manual (CR-1457) for honeycomb, which gives far lower wrinkling stresses than the formula in the core maker's handbook; both appear in <code>plygate validate</code>. Set <code>wrinkling_factor</code> to what your stress group designs to. The six built-in cores are typical values from the maker's handbook, and one set of core data is used at every temperature. Not covered: core crushing, flatwise tension and the bond, inserts, ramps and closeouts.</p></div>
+  <p><a href="examples/floor-panel-sandwich/report.html">Open the example report</a>.</p>
+</section>
+
+<section id="stiffened" class="tstep">
+  <div class="kicker">Guide 5</div>
+  <h2>Stiffened panels</h2>
+  <p>Add a <code>stiffened:</code> section and the <code>layup</code> becomes the skin, with equally spaced blade, tee or hat stiffeners along x. In each load case <code>nx</code> is the running load of the whole panel, skin and stiffeners together; <code>ny</code> and <code>nxy</code> act on the skin.</p>
+  <pre class="code">name: stiffened-skin-blade
+material: IM7/8552
+layup: "[45/-45/0/90/45/-45/0/90]s"          <span class="c"># the skin</span>
+stiffened:
+  pitch_mm: 150
+  length_mm: 600                 <span class="c"># between ribs</span>
+  stiffener_count: 4             <span class="c"># or width_mm; stiffeners sit half a pitch from each side</span>
+  stiffener:
+    type: blade                  <span class="c"># blade | tee | hat</span>
+    height_mm: 38
+    layup: "[45/-45/0_3/90/0_3/-45/45]s"
+loads:
+  - {name: compression, nx: -300}
+  - {name: compression + shear, nx: -220, nxy: 70}</pre>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Check</th><th>How</th></tr></thead>
+    <tbody>
+      <tr><td>Load share</td><td>Skin and stiffener carry the axial load at the same strain. The skin's first-ply check uses its share.</td></tr>
+      <tr><td>Panel buckling</td><td>One model for skin buckling between stiffeners, overall buckling and the mixed modes shear produces: the skin as a plate, each stiffener a line of bending and torsional stiffness carrying its own axial force.</td></tr>
+      <tr><td>Stiffener strength</td><td>First-ply failure of the stiffener laminates.</td></tr>
+      <tr><td>Wall buckling</td><td>Each wall of the stiffener as a long plate, one edge free or both supported.</td></tr>
+      <tr><td>Crippling</td><td>The MIL-HDBK-17 preliminary-design curves, by width-to-thickness ratio.</td></tr>
+      <tr><td>Column</td><td>One stiffener with its strip of skin: Euler, with the Johnson parabola down to the crippling load.</td></tr>
+    </tbody>
+  </table></div>
+  <p>The panel buckling model is checked against the finite element results of NASA TP-2215 for three blade-stiffened panels under 18 combinations of compression and shear: it is between 0.8% below and 6.0% above them. Smearing the stiffeners into an equivalent plate, the usual shortcut, is up to 48% too high in shear for the same panels, so PlyGate does not use it; the comparison is on the <a href="evidence.html">evidence page</a>.</p>
+  <div class="caution"><p><strong>No postbuckling.</strong> A skin that buckles is a failure here, which is conservative for structure designed to buckle below ultimate load. Bending and pressure on a stiffened panel are not covered, the crippling strength rests on an estimated compression strength unless you give <code>fcu_mpa</code>, and the panel model can run up to 6% high where a thick blade deforms. Skin-stiffener separation and run-outs are outside the screen.</p></div>
+  <p><a href="examples/stiffened-skin-blade/report.html">Open the example report</a>.</p>
+</section>
+
+<section id="suggest" class="tstep">
+  <div class="kicker">Guide 6</div>
+  <h2>Make a failing layup pass</h2>
+  <p>When a screen fails, <code>plygate suggest</code> searches for the lightest change that passes every check and rule: it reorders the plies first, adds plies only if it must, then removes any it can.</p>
+  <pre class="code">$ plygate suggest configs/screen/skin-panel-buckling-fail.yaml --out results/
+original:  [45/-45/0/90/45/-45/0/90]s  (16 plies)  FAIL
+    - buckling: load case 'LC1 compression + shear' buckles: the panel buckles at 0.91x the applied load ...
+suggested: [-45/45/-45/45/-45/45/90/0_2/90]s  (20 plies, 4 plies more)  PASS
+    plies by direction: -45°: 4 -> 6, 0°: 4, 45°: 4 -> 6, 90°: 4
+    in-plane moduli, GPa: Ex 59.7 -> 53.1, Ey 59.7 -> 53.1, Gxy 22.7 -> 26.3
+    ply mass 4.624 -> 5.780 kg/m2
+    lowest margin of safety +0.37
+the lightest passing layup this greedy search found; it is not proven to be the lightest there is.</pre>
+  <p>It writes the suggested layup as a config, runs the full screen on it and writes that report, so the suggestion comes with the same evidence as any other screen. It works on sandwich faces and stiffened skins too, and takes <code>--loads</code> like the screen.</p>
+  <div class="caution"><p><strong>It satisfies the checks, not your intent.</strong> The search knows nothing about stiffness targets, the neighbouring zones or how the part is made. It moved the ±45° plies outward here because that is what resists this panel's buckling; whether that suits the part is the designer's call. Use <code>--max-added</code> to cap the weight it may add.</p></div>
+</section>
+
+<section id="exchange" class="tstep">
+  <div class="kicker">Guide 7</div>
+  <h2>Layups in and out: Nastran and ply tables</h2>
+  <p>The laminate usually exists somewhere already. <code>plygate import-layup</code> turns the composite properties of a Nastran bulk data file, or a ply table saved as CSV, into design-screen configs; <code>plygate export-layup</code> writes a config's laminate back out.</p>
+  <pre class="code">$ plygate import-layup model.bdf --list
+PCOMP 2: 7 plies  [0/45/-45/90b]s
+PCOMP 4: 12 plies  [0/90/0_2/90/0]s
+
+$ plygate import-layup model.bdf --units si --pid 2 --out imported/
+PCOMP 2: 7 plies, 0.875 mm  [0/45/-45/90b]s
+    wrote imported/pcomp-2.yaml
+
+$ plygate export-layup configs/screen/skin-panel-pass.yaml --units mm --pid 12 --out skin.bdf
+$ plygate export-layup configs/screen/skin-panel-pass.yaml --to csv --out skin-plies.csv</pre>
+  <p><strong>Nastran.</strong> PCOMP and PCOMPG with their MAT8 and MAT1 materials; small-field, large-field and free-field cards; continuation lines; INCLUDE files; <code>LAM = SYM</code>. A deck carries no units, so you name the system (<code>--units si</code>, <code>mm</code> or <code>in</code>), and a modulus that makes no sense in that system is refused with a hint. <code>--material NAME</code> uses a PlyGate material in place of the deck's. The reader is tested against decks written by Femap, NX and Patran.</p>
+  <p><strong>Ply tables.</strong> One row per ply with at least an angle. Material, thickness, ply name and sequence columns are found by their headers (<code>--column angle="Fibre dir"</code> names one that is not), and any column of x marks is a zone, imported as its own laminate.</p>
+  <div class="caution"><p><strong>What does not come across.</strong> A material card with no allowables imports without strengths, and the screen will not take load cases until you add them. Strain allowables (<code>STRN = 1</code>) and placeholder numbers are left out, and a sandwich PCOMP imports as its bottom face with a note on what to add. Offsets (<code>Z0</code>) are reported, not modelled. The ply-table reader has been tested on tables of the usual shape, not on files exported by CATIA or Fibersim themselves: check the first import against the drawing.</p></div>
+</section>
+
+<section id="zones" class="tstep">
+  <div class="kicker">Guide 8</div>
+  <h2>Zone-to-zone rules</h2>
+  <p>A part is a set of zones, and the plies one zone has and its neighbour lacks must end somewhere between them. <code>plygate zones</code> works out which plies end at each boundary and holds that against the published drop-off guidelines.</p>
+  <pre class="code">kind: zones
+name: wing-skin-zones
+material: IM7/8552
+zones:
+  root: "[45/-45/0_2/90/45/-45/90/0/90]s"    <span class="c"># 20 plies</span>
+  mid:  "[45/-45/0/90/45/-45/0/90]s"         <span class="c"># 16 plies</span>
+  tip:  "[45/-45/0/90/45/-45]s"              <span class="c"># 12 plies</span>
+transitions:                                 <span class="c"># which zones touch; default: in the order listed</span>
+  - {between: [root, mid], length_mm: 40, direction: primary}
+  - {between: [mid, tip], length_mm: 20, direction: primary}</pre>
+  <pre class="code">plygate zones configs/zones/wing-skin-zones.yaml --out results/     <span class="c"># a zones config</span>
+plygate zones configs/zones/skin-ply-table.csv --out results/       <span class="c"># a ply table with zone columns</span>
+plygate zones model.bdf --units mm --out results/                   <span class="c"># PCOMP zones; the mesh says which touch</span></pre>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Rule</th><th>Default</th><th>What it asks</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td>Continuity</td><td>fail</td><td>Every ply of the thinner zone carries on into the thicker one.</td><td>Common reading of MIL-HDBK-17-3F A-15; not stated as a rule in either handbook</td></tr>
+      <tr><td>Surface plies</td><td>fail</td><td>The outer plies are continuous and cover the drops.</td><td>MIL-HDBK-17-3F A-15; Bailie Guideline 35</td></tr>
+      <tr><td>Adjacent drops</td><td>marginal</td><td>Dropped plies are not next to each other in the stack.</td><td>MIL-HDBK-17-3F A-25</td></tr>
+      <tr><td>Angle pairs</td><td>marginal</td><td>A +θ ply is dropped together with a −θ ply.</td><td>Bailie Guideline 34</td></tr>
+      <tr><td>Symmetry</td><td>marginal</td><td>A symmetric laminate stays symmetric.</td><td>MIL-HDBK-17-3F A-15, A-26</td></tr>
+      <tr><td>Poisson mismatch</td><td>marginal</td><td>Poisson's ratios of the two laminates differ by less than 0.1.</td><td>MIL-HDBK-17-3F 5.6.5.2.2 item 8; Bailie Guideline 14</td></tr>
+      <tr><td>Transition length</td><td>marginal</td><td>20:1 across the primary load direction, 10:1 across a secondary one; at most two plies and 0.25 mm per drop, drops 5.1 mm apart.</td><td>Bailie Guideline 33; MIL-HDBK-17-3F A-25, A-26</td></tr>
+    </tbody>
+  </table></div>
+  <p>The report lists the dropped plies at each boundary, the result of each rule with its source, and a ply map: every ply of every zone side by side, so a ply that stops and restarts is visible at a glance. Severities and limits are settings under <code>rules:</code>, as in the design screen.</p>
+  <p><strong>Which ply is which.</strong> A ply table and PCOMPG cards name each ply, so the dropped plies are known. Bare stacking sequences do not: there the plies are matched in order, and where several plies of one angle could be the one dropped, the reading that best satisfies the rules is taken. The report says when it has done so.</p>
+  <div class="caution"><p><strong>A rules check, not an analysis.</strong> It does not compute interlaminar stress at the drops, does not know where on the part they fall (not in fastener patterns, not across flanges: MIL-HDBK-17-3F A-16, A-27), and two of its sources pull against each other: dropping a ±45° pair together satisfies one guideline and, if the two plies are neighbours, breaks another. The report names that case when it sees it.</p></div>
+  <p>Example reports: <a href="examples/wing-skin-zones/report.html">three zones from a config</a> (one clean boundary, one with three findings) and <a href="examples/skin-ply-table/report.html">a ply table</a> (clean).</p>
+</section>
+
+<section id="review" class="tstep">
+  <div class="kicker">Before it gates anything</div>
+  <h2>What your stress group should review</h2>
+  <p>Each capability above adds method choices that came from public handbooks and reports, not from your program. They are settings or documented assumptions, and the group that owns your analysis methods should confirm or change them:</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Area</th><th>The choice PlyGate made</th><th>Where to change it</th></tr></thead>
+    <tbody>
+      <tr><td>Environment</td><td>Public NCAMP mean and B-basis sets for one material; no moisture swelling.</td><td>Your own <code>material_file</code> with <code>conditions</code></td></tr>
+      <tr><td>Temperature</td><td>Linear elastic residual stress from the cure temperature, no relaxation; panel free to expand in buckling.</td><td><code>thermal.delta_t_c</code> for an effective stress-free temperature</td></tr>
+      <tr><td>Sandwich</td><td>Wrinkling coefficient 0.33 (honeycomb) or 0.5 (foam); intracell coefficient 2.0; instabilities held to the buckling factor of safety, core shear to the strength one.</td><td><code>sandwich.wrinkling_factor</code>, <code>dimpling_factor</code>; your <code>core_file</code></td></tr>
+      <tr><td>Stiffened panels</td><td>No postbuckling; uniform-strain load share; preliminary-design crippling curves on an estimated compression strength; stiffener walls simply supported where they join.</td><td><code>stiffener.fcu_mpa</code>, <code>end_fixity</code>, the factors of safety</td></tr>
+      <tr><td>Suggestions</td><td>Lightest layup a greedy search found that passes the checks as configured.</td><td>The checks and rules themselves</td></tr>
+      <tr><td>Zone rules</td><td>Severities of the seven rules; continuity read as a rule; the most favourable match where plies are unnamed.</td><td><code>rules:</code> in the zones config</td></tr>
+    </tbody>
+  </table></div>
+  <p>None of this has been compared with your own validated analysis or test results. The <a href="evidence.html#retrospective">retrospective study</a> is the way to do that.</p>
+</section>
+
+</div></main>
+
+<footer><div class="wrap">
+  <p><strong>PlyGate output is never FAA certification evidence.</strong> It is a pre-screen that
+  protects the validated-FEA capacity that produces that evidence.</p>
+  <p>Drape preview built on the <a href="https://zhoujingyu.com/nedo/">NeDO learned optimizer</a>
+  (Zhou, Zhou, Cao, Macklin, Chen; Apache-2.0) and the
+  <a href="https://github.com/sunkencity999/nedo-experiments">nedo-experiments</a> research series.
+  PlyGate v0.3.0 · Apache License 2.0. This site is generated by
+  <code>scripts/build_site.py</code>.</p>
+</div></footer>
+<script src="site.js"></script>
+</body>
+</html>
