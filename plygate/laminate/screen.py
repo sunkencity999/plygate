@@ -39,7 +39,7 @@ from ..common import (ConfigError, EXIT_CODES, FAIL, MARGINAL, OUT_OF_ENVELOPE,
 from . import buckling as buck
 from . import clt, failure, loads as loads_mod, rules as rules_mod
 from . import sandwich as sw
-from .layup import describe, normalize_angle, parse_layup
+from .layup import describe, normalize_angle, parse_layup, to_notation
 from .materials import Material, resolve
 
 _TOP = {"name", "kind", "material", "material_file", "layup", "plies",
@@ -337,6 +337,42 @@ class ScreenSpec:
                          "top_face": cfg.get("top_face") if isinstance(
                              cfg.get("top_face"), str) else None,
                          "mirrored": cfg.get("top_face") is None, **factor}
+
+    def with_layup(self, angles):
+        """A copy of this screen with another stacking sequence: the same
+        material and ply thickness, the same panel, loads and settings.  For a
+        sandwich, `angles` is the bottom face and the top face is its mirror."""
+        if len(self.materials) != 1 or len({t for _, _, t in self.ply_defs}) != 1:
+            raise ConfigError("a layup can be swapped only when every ply has the same "
+                              "material and thickness")
+        if self.sandwich is not None and not self.sandwich["mirrored"]:
+            raise ConfigError("a layup can be swapped only when the top face of the "
+                              "sandwich mirrors the bottom face")
+        import copy
+        _, mat, t = self.ply_defs[0]
+        new = copy.copy(self)
+        new.plies, new.ply_defs, new._states, new.gaps = [], [], {}, {}
+        angles = [normalize_angle(a) for a in angles]
+        for a in angles:
+            new._add_ply(a, mat, t)
+        if self.sandwich is not None:
+            for a in reversed(angles):
+                new._add_ply(a, mat, t)
+            new.sandwich = {**self.sandwich, "n_bottom": len(angles)}
+            new.gaps[len(angles)] = self.sandwich["core_thickness"]
+            new.plies[len(angles)] = replace(new.plies[len(angles)],
+                                             gap_below=self.sandwich["core_thickness"])
+            new.layup_text = "[" + describe(angles) + "]"
+        else:
+            new.layup_text = to_notation(angles)
+        return new
+
+    @property
+    def design_layup(self):
+        """The plies a layup change acts on: the whole stack, or for a sandwich
+        the bottom face."""
+        angles = [p.angle_deg for p in self.plies]
+        return angles[: self.sandwich["n_bottom"]] if self.sandwich is not None else angles
 
     @property
     def total_thickness(self):

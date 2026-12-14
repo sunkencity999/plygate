@@ -153,3 +153,22 @@ def describe(angles):
         out.append(a if n == 1 else f"{a}_{n}")
         i = j + 1
     return "/".join(out)
+
+
+def is_symmetric(angles):
+    n = len(angles)
+    return n > 1 and all(abs(angles[i] - angles[n - 1 - i]) < 1e-9 for i in range(n // 2))
+
+
+def to_notation(angles):
+    """A notation string that `parse_layup` reads back to the same plies."""
+    angles = [float(a) for a in angles]
+    n = len(angles)
+    if is_symmetric(angles):
+        half = angles[: n // 2]
+        if n % 2:
+            body = (describe(half) + "/" if half else "") + f"{angles[n // 2]:g}b"
+        else:
+            body = describe(half)
+        return f"[{body}]s"
+    return f"[{describe(angles)}]T"

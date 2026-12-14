@@ -1,4 +1,5 @@
 """Shared pieces: verdicts, exit codes, config validation helpers, provenance."""
+import functools
 import datetime as _dt
 import difflib
 import hashlib
@@ -113,7 +114,9 @@ def sha256_file(path) -> str:
     return h.hexdigest()
 
 
+@functools.lru_cache(maxsize=1)
 def _git_commit():
+    # one answer per process: a batch or a search stamps many reports
     root = PACKAGE_ROOT.parent
     if not (root / ".git").exists():
         return None
@@ -133,6 +136,7 @@ def _git_commit():
         return None
 
 
+@functools.lru_cache(maxsize=None)
 def _pkg_version(name):
     try:
         return metadata.version(name)

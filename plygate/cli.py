@@ -297,6 +297,18 @@ def build_parser():
     m.add_argument("name", nargs="?", help="show one material in full")
     m.add_argument("--file", type=Path, default=None, help="use another library file")
 
+    g = sub.add_parser("suggest", help="search for the lightest layup change that "
+                                       "makes a failing design screen pass")
+    g.add_argument("config", type=Path, help="design screen config YAML (with `layup`)")
+    g.add_argument("--out", type=Path, default=Path("results"))
+    g.add_argument("--loads", type=Path, default=None, metavar="CSV")
+    g.add_argument("--loads-panel", default=None, metavar="ID")
+    g.add_argument("--max-added", type=int, default=None, metavar="N",
+                   help="most plies the search may add (default: half the ply count, "
+                        "at least 8)")
+    g.add_argument("--max-evaluations", type=int, default=4000, metavar="N",
+                   help="most layups to screen (default 4000)")
+
     c = sub.add_parser("cores", help="list the built-in sandwich core library")
     c.add_argument("name", nargs="?", help="show one core in full")
     c.add_argument("--file", type=Path, default=None, help="use another library file")
@@ -339,6 +351,12 @@ def main(argv=None):
             return cmd_validate(args)
         if args.command == "materials":
             return cmd_materials(args)
+        if args.command == "suggest":
+            from .suggest import run_suggest
+            print(BANNER)
+            return run_suggest(args.config, args.out, loads_file=args.loads,
+                               loads_panel=args.loads_panel, max_added=args.max_added,
+                               max_evaluations=args.max_evaluations)["exit_code"]
         if args.command == "cores":
             return cmd_cores(args)
         if args.command == "f06-loads":
