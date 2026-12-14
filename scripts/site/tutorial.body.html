@@ -29,7 +29,13 @@
 cd plygate
 ./install.sh
 source .venv/bin/activate</pre>
-  <p>The installer creates a virtual environment in <code>.venv</code>, installs PlyGate into it, and then proves the install works by running three things: the published benchmarks, a design screen, and a small drape solve. If any of them fails it says so and stops. On Windows, or to do it by hand:</p>
+  <p>The installer creates a virtual environment in <code>.venv</code>, installs PlyGate into it, and then proves the install works by running three things: the published benchmarks, a design screen, and a small drape solve. If any of them fails it says so and stops.</p>
+  <p>On Windows, in PowerShell, the same thing is:</p>
+  <pre class="code">git clone https://github.com/sunkencity999/plygate plygate
+cd plygate
+powershell -ExecutionPolicy Bypass -File install.ps1
+.venv\Scripts\Activate.ps1</pre>
+  <p>Or by hand, on any platform:</p>
   <pre class="code">python -m venv .venv
 .venv\Scripts\activate            <span class="c"># Linux/macOS: source .venv/bin/activate</span>
 pip install -e .

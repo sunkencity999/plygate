@@ -42,7 +42,11 @@
   (about 130 KB) for the 3D viewer; `scripts/run_demos.sh` calls it.
 - A layup-notation box in the tutorial, and links from the tutorial and the
   README into the playground for each worked example.
-- Tests (298) and a CI workflow for Linux, macOS and Windows. The site tests
+- `install.ps1`, a Windows PowerShell installer that does what `install.sh`
+  does, and a hand-started `platform-examples` workflow that installs with it
+  and runs all eight examples on one platform, comparing each verdict with the
+  committed run.
+- Tests (302) and a CI workflow for Linux, macOS and Windows. The site tests
   run the JavaScript under Node.js against the Python tool on 22 screens and
   25 layup strings, load every config the page writes, and are skipped when
   Node.js is not installed.
@@ -55,6 +59,13 @@
   the HTML report failed on the first non-Latin character (found by the first
   CI run). Every file is now read and written as UTF-8, and the command line
   switches a redirected output stream to UTF-8.
+- **Machines with no OpenGL** (a Windows or Linux server with no display):
+  the before/after pictures are drawn by VTK, which ends the whole process
+  there instead of raising an error, so a drape run wrote its report and then
+  died with a crash code in place of its verdict's exit code (found by the
+  first full example run on Windows). The pictures are now drawn in a child
+  process; when it fails the run says so, writes the report without pictures
+  and exits normally. CI checks this on all three platforms.
 - A drape hold in which the polish never iterated passed the energy and
   gap-growth checks by construction. The report now records that the hold was
   static, and the stability probe supplies the evidence.
@@ -86,8 +97,11 @@
 
 ### Not verified in this release
 - The drape preview on an NVIDIA GPU (last run for 0.1).
-- The full drape examples on Windows. CI runs the tests, the validation
-  suite and a small CPU drape solve on Windows, macOS and Linux, and all pass.
+- The drape preview on an NVIDIA GPU under Windows, and its before/after
+  pictures on Windows: the Windows CI machine has no OpenGL. On CPU, all eight
+  examples were run there (`platform-examples` workflow) and every verdict
+  matches the reference runs; CI also runs the tests, the validation suite and
+  a small drape solve on Windows, macOS and Linux.
 - The interactive pages in Safari and Firefox. They were checked in Chrome,
   in light and dark themes and at a narrow width.
 - Agreement with Joby validated FEA or test results. No such comparison has

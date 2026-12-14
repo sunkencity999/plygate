@@ -1,15 +1,15 @@
 {
   "plygate_version": "0.2.0",
   "provenance": {
-    "run_id": "34e63dbf4e8e4c28998ee9167af615d3",
-    "created_utc": "2026-12-14T02:26:18Z",
+    "run_id": "1a9c09c1003242a28a1d0adac880f1e7",
+    "created_utc": "2026-12-14T03:40:46Z",
     "plygate_version": "0.2.0",
-    "git_commit": "402febd5e990",
+    "git_commit": "3709758ab061",
     "python": "3.13.18",
     "platform": "Darwin arm64",
     "packages": {
       "numpy": "2.5.5",
-      "scipy": "1.18.1",
+      "scipy": "1.17.1",
       "PyYAML": "6.0.4"
     }
   },
