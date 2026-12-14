@@ -15,7 +15,7 @@ CONFIGS = Path(__file__).parent.parent / "configs" / "screen"
 
 def write(tmp_path, text, name="deck.bdf"):
     path = tmp_path / name
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     return path
 
 
@@ -444,3 +444,14 @@ def test_ply_table_with_two_materials(tmp_path):
     with pytest.raises(ConfigError, match="not in the material library"):
         ex.run_import(write(tmp_path, "angle,material\n0,Unobtainium\n", "u.csv"),
                       out=tmp_path / "u", quiet=True)
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "cp1252", "utf-16"])
+def test_ply_table_in_the_encodings_excel_writes(tmp_path, encoding):
+    """Excel on Windows saves CSV in the ANSI code page, 'CSV UTF-8' with a byte
+    order mark and 'Unicode text' as UTF-16: a degree sign differs in each."""
+    path = tmp_path / "skin.csv"
+    path.write_bytes(TABLE.encode(encoding))
+    table = ex.read_ply_table(path, thickness_units="in")
+    assert [p.angle for p in table.stack("Z1")] == [45, -45, 0, 90, 0, -45, 45]
+    assert table.columns["angle"] == "Orientation (deg)"

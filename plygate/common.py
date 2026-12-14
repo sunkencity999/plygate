@@ -91,13 +91,32 @@ def number(value, where, *, minimum=None, maximum=None, exclusive_min=False,
     return x
 
 
+def read_text_any(path) -> str:
+    """Read a text file a person saved, whatever their tool wrote.
+
+    Excel's "CSV" on Windows is in the ANSI code page (cp1252), its "CSV UTF-8"
+    carries a byte order mark, and its "Unicode text" is UTF-16.  A degree sign
+    in an angle column is a different byte sequence in each.  Order: a byte
+    order mark decides; then UTF-8 if the bytes are valid UTF-8; then cp1252.
+    """
+    data = Path(path).read_bytes()
+    if data.startswith(b"\xef\xbb\xbf"):
+        return data[3:].decode("utf-8", errors="replace")
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return data.decode("utf-16", errors="replace")
+    try:
+        return data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data.decode("cp1252", errors="replace")
+
+
 def load_yaml(path):
     import yaml
     path = Path(path)
     if not path.exists():
         raise ConfigError(f"config file not found: {path}")
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        raw = yaml.safe_load(read_text_any(path))
     except yaml.YAMLError as err:
         raise ConfigError(f"{path.name}: not valid YAML ({err})") from None
     if not isinstance(raw, dict):

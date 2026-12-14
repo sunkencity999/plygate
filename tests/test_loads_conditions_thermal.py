@@ -343,3 +343,24 @@ def test_a_temperature_change_needs_expansion_coefficients():
     with pytest.raises(ConfigError, match="no service temperature"):
         screen.ScreenSpec(base(material=dict(mat, alpha1_per_c=0, alpha2_per_c=3e-5),
                                thermal={"cure_temperature_c": 177}))
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "cp1252", "utf-16"])
+def test_loads_table_in_the_encodings_excel_writes(tmp_path, encoding):
+    path = tmp_path / "loads.csv"
+    path.write_bytes("load_case,nx,nxy\nLC1 80 °C soak,-52,14\nLC2,38,-9\n".encode(encoding))
+    rows, columns = loads.read_table(path)
+    assert columns == ["name", "nx", "nxy"]
+    assert [r["name"] for r in rows] == ["LC1 80 °C soak", "LC2"]
+    assert rows[0]["nx"] == -52
+
+
+def test_config_saved_in_the_windows_code_page(tmp_path):
+    """Notepad's ANSI encoding: a degree sign in a note must not break the run."""
+    path = tmp_path / "ansi.yaml"
+    path.write_bytes('name: ansi\nmaterial: IM7/8552\nlayup: "[45/-45/0/90]s"\n'
+                     'notes: cured at 177 °C\n'.encode("cp1252"))
+    assert main(["screen", str(path), "--out", str(tmp_path / "out"), "--no-html"]) == 0
+    report = json.loads((tmp_path / "out" / "ansi" / "screening_report.json")
+                        .read_text(encoding="utf-8"))
+    assert report["config"]["notes"] == "cured at 177 °C"

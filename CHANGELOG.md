@@ -59,7 +59,11 @@ under "Not verified" below and in the guides
 - Four more design-screen examples and two zone examples under `configs/`,
   with their reports under `examples/`.
 - A "Guides" page on the site, one section per addition.
-- Tests: 515 (was 302).
+- Loads tables, ply tables, panel maps and configs are read in whatever
+  encoding the file was saved in: UTF-8 with or without a byte order mark,
+  UTF-16, or the Windows code page that Excel's plain "CSV" uses. Found by the
+  Windows CI run, where a degree sign in an angle column was misread.
+- Tests: 524 (was 302).
 
 ### Changed
 - `plygate check` and `plygate batch` also run zones configs.

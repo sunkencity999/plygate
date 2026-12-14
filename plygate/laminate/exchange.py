@@ -25,7 +25,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..common import ConfigError
+from ..common import ConfigError, read_text_any
 from .layup import is_symmetric, normalize_angle, to_notation
 
 UNITS = {
@@ -161,7 +161,7 @@ def read_cards(path, wanted=None, _depth=0, _notes=None, _seen=None):
     notes = [] if _notes is None else _notes
     seen = set() if _seen is None else _seen
     try:
-        text = path.read_text(encoding="utf-8", errors="replace")
+        text = read_text_any(path)
     except OSError as err:
         raise ConfigError(f"{path}: cannot read ({err.strerror or err})") from None
     seen.add(path.resolve())
@@ -642,7 +642,7 @@ def read_ply_table(path, thickness_units="mm", reverse=False, columns=None):
         raise ConfigError(f"thickness units: must be one of "
                           f"{', '.join(_THICKNESS_UNITS)}; got {thickness_units!r}")
     try:
-        text = path.read_text(encoding="utf-8-sig", errors="replace")
+        text = read_text_any(path)
     except OSError as err:
         raise ConfigError(f"{path}: cannot read ({err.strerror or err})") from None
     lines = [l for l in text.splitlines() if l.strip() and not l.lstrip().startswith("#")]

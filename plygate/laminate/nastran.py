@@ -20,7 +20,7 @@ import csv
 import re
 from pathlib import Path
 
-from ..common import ConfigError
+from ..common import ConfigError, read_text_any
 
 _TITLE = re.compile(r"^FORCESIN(?:QUADRILATERAL|TRIANGULAR)ELEMENTS\((QUAD4|QUAD8|QUADR|"
                     r"TRIA3|TRIA6|TRIAR)\)")
@@ -127,8 +127,8 @@ def read_panel_map(path):
     path = Path(path)
     if not path.exists():
         raise ConfigError(f"panel map not found: {path}")
-    with path.open(newline="", encoding="utf-8-sig") as fh:
-        lines = [ln for ln in fh if ln.strip() and not ln.lstrip().startswith("#")]
+    lines = [ln for ln in read_text_any(path).splitlines()
+             if ln.strip() and not ln.lstrip().startswith("#")]
     if not lines:
         raise ConfigError(f"{path.name}: the panel map is empty")
     reader = csv.reader(lines)

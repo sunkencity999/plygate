@@ -26,7 +26,7 @@ job to export them in the axes the layup is written in.
 import csv
 from pathlib import Path
 
-from ..common import ConfigError, sha256_file
+from ..common import ConfigError, read_text_any, sha256_file
 
 UNITS = {
     # name -> (factor to N/mm for running loads, factor to N for running moments,
@@ -60,8 +60,8 @@ def read_table(path):
     path = Path(path)
     if not path.exists():
         raise ConfigError(f"loads file not found: {path}")
-    with path.open(newline="", encoding="utf-8-sig") as fh:
-        lines = [ln for ln in fh if ln.strip() and not ln.lstrip().startswith("#")]
+    lines = [ln for ln in read_text_any(path).splitlines()
+             if ln.strip() and not ln.lstrip().startswith("#")]
     if not lines:
         raise ConfigError(f"{path.name}: the loads file is empty")
     reader = csv.reader(lines)

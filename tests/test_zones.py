@@ -27,7 +27,7 @@ def check(a, b, length=None, direction="primary", **settings):
 
 def write(tmp_path, text, name):
     path = tmp_path / name
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
     return path
 
 
