@@ -115,11 +115,12 @@ def run_drape(config, out, weights=None, render=True, html=True, quiet=False):
 
     if summary is not None and render and summary.get("status") == "complete":
         try:
-            from .render import render_frames
-            frames = render_frames(out_dir, spec.pin_height_m, spec.plies)
+            from .render import render_frames_isolated
+            frames = render_frames_isolated(out_dir, spec.pin_height_m, spec.plies)
             log("frames: " + ", ".join(str(p) for p in frames))
         except Exception as err:  # rendering must never change the verdict
-            eprint(f"frame rendering failed (verdict unaffected): {err}")
+            eprint(f"no before/after pictures (the verdict and the report are "
+                   f"unaffected): {err}")
     if html:
         _write_html(report, out_dir, quiet)
     if not quiet:
