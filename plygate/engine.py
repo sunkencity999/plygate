@@ -180,7 +180,7 @@ def run_check(spec: LaminateSpec, out_dir: Path, weights_path=None, log=print):
 
     out_dir.mkdir(parents=True, exist_ok=True)
     metrics_path = out_dir / "metrics.jsonl"
-    metrics_path.write_text("")  # a re-run must not append to an old timeline
+    metrics_path.write_text("", encoding="utf-8")  # a re-run must not append to an old timeline
     state = State(model.rest.clone(), torch.zeros_like(model.rest))
     rest_np = model.rest.cpu().numpy().copy()
 
@@ -215,7 +215,7 @@ def run_check(spec: LaminateSpec, out_dir: Path, weights_path=None, log=print):
         if max_disp_last is not None:
             row["max_displacement_step_m"] = max_disp_last
         rows.append(row)
-        with metrics_path.open("a") as fh:
+        with metrics_path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row) + "\n")
         log(f"  [{phase}] t={row['time']:.2f}s res={row['residual_rms']}"
             + (f" gap={row.get('gap_max_mm')}mm" if V is not None else ""))
@@ -348,5 +348,5 @@ def run_check(spec: LaminateSpec, out_dir: Path, weights_path=None, log=print):
     if not failure:
         summary["drape"] = sag_metrics(state.positions, spec.mesh_n,
                                        spec.pin_height_m, V)
-    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2))
+    (out_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     return summary

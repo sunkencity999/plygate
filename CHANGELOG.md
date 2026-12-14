@@ -42,7 +42,7 @@
   (about 130 KB) for the 3D viewer; `scripts/run_demos.sh` calls it.
 - A layup-notation box in the tutorial, and links from the tutorial and the
   README into the playground for each worked example.
-- Tests (297) and a CI workflow for Linux, macOS and Windows. The site tests
+- Tests (298) and a CI workflow for Linux, macOS and Windows. The site tests
   run the JavaScript under Node.js against the Python tool on 22 screens and
   25 layup strings, load every config the page writes, and are skipped when
   Node.js is not installed.
@@ -51,6 +51,10 @@
 - **macOS and native Windows**: `import plygate` crashed because the vendored
   solver imports `triton`, which exists only for Linux with CUDA. A stand-in
   module is now registered when it is missing (`plygate/_compat.py`).
+- **Windows**: reports and summaries were written in the system code page, so
+  the HTML report failed on the first non-Latin character (found by the first
+  CI run). Every file is now read and written as UTF-8, and the command line
+  switches a redirected output stream to UTF-8.
 - A drape hold in which the polish never iterated passed the energy and
   gap-growth checks by construction. The report now records that the hold was
   static, and the stability probe supplies the evidence.

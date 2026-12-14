@@ -96,7 +96,7 @@ def load_yaml(path):
     if not path.exists():
         raise ConfigError(f"config file not found: {path}")
     try:
-        raw = yaml.safe_load(path.read_text())
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as err:
         raise ConfigError(f"{path.name}: not valid YAML ({err})") from None
     if not isinstance(raw, dict):
@@ -174,7 +174,7 @@ def base_report(kind, name, config_dict, config_path=None, packages=("numpy", "s
 def write_report(report: dict, out_dir) -> Path:
     path = Path(out_dir) / REPORT_FILENAME
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=2, default=_json_default) + "\n")
+    path.write_text(json.dumps(report, indent=2, default=_json_default) + "\n", encoding="utf-8")
     return path
 
 

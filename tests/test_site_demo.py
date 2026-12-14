@@ -110,7 +110,7 @@ def js():
     proc = subprocess.run([NODE, "-e", DRIVER, str(JS)],
                           input=json.dumps({"layups": LAYUPS,
                                             "screens": list(SCREENS.values())}),
-                          capture_output=True, text=True, timeout=120)
+                          capture_output=True, text=True, encoding="utf-8", timeout=120)
     assert proc.returncode == 0, proc.stderr
     out = json.loads(proc.stdout)
     return {"layups": dict(zip(LAYUPS, out["layups"])),

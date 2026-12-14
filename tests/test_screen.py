@@ -219,10 +219,10 @@ def test_typo_gets_a_suggestion():
 def test_cli_exit_codes_and_files(write_config, tmp_path, capsys):
     out = tmp_path / "out"
     assert main(["screen", str(write_config(base())), "--out", str(out)]) == 0
-    report = json.loads((out / "panel" / "screening_report.json").read_text())
+    report = json.loads((out / "panel" / "screening_report.json").read_text(encoding="utf-8"))
     assert report["verdict"] == "PASS"
     assert report["provenance"]["config_sha256"]
-    assert (out / "panel" / "report.html").read_text().lower().startswith("<!doctype html>")
+    assert (out / "panel" / "report.html").read_text(encoding="utf-8").lower().startswith("<!doctype html>")
 
     fail = write_config(base(name="over", loads=[{"name": "big", "nx": -400}]), "over.yaml")
     assert main(["check", str(fail), "--out", str(out)]) == 1
@@ -252,12 +252,12 @@ def test_batch_summary(write_config, tmp_path):
     cfgs = tmp_path / "cfgs"
     cfgs.mkdir()
     import yaml
-    (cfgs / "a.yaml").write_text(yaml.safe_dump(base(name="a")))
-    (cfgs / "b.yaml").write_text(yaml.safe_dump(base(name="b", loads=[{"name": "x", "nx": -400}])))
-    (cfgs / "c.yaml").write_text("layupp: nope\n")
+    (cfgs / "a.yaml").write_text(yaml.safe_dump(base(name="a")), encoding="utf-8")
+    (cfgs / "b.yaml").write_text(yaml.safe_dump(base(name="b", loads=[{"name": "x", "nx": -400}])), encoding="utf-8")
+    (cfgs / "c.yaml").write_text("layupp: nope\n", encoding="utf-8")
     out = tmp_path / "out"
     code = main(["batch", str(cfgs), "--out", str(out)])
-    summary = json.loads((out / "batch_summary.json").read_text())
+    summary = json.loads((out / "batch_summary.json").read_text(encoding="utf-8"))
     verdicts = {r["name"]: r["verdict"] for r in summary["results"]}
     assert verdicts["a"] == "PASS" and verdicts["b"] == "FAIL"
     assert "INVALID_CONFIG" in verdicts.values()
@@ -279,19 +279,33 @@ def test_batch_retrospective_tally(tmp_path):
         "unknown": base(name="unknown"),
     }
     for name, cfg in cases.items():
-        (cfgs / f"{name}.yaml").write_text(yaml.safe_dump(cfg))
+        (cfgs / f"{name}.yaml").write_text(yaml.safe_dump(cfg), encoding="utf-8")
     out = tmp_path / "out"
     main(["batch", str(cfgs), "--out", str(out), "--no-html"])
-    summary = json.loads((out / "batch_summary.json").read_text())
+    summary = json.loads((out / "batch_summary.json").read_text(encoding="utf-8"))
     assert summary["retrospective"] == {
         "configs_with_known_outcome": 5, "caught": 1, "missed": 1, "false_alarm": 1,
         "correct_pass": 1, "flagged": 1}
-    assert "known failure" in (out / "batch_summary.html").read_text()
+    assert "known failure" in (out / "batch_summary.html").read_text(encoding="utf-8")
 
 
 def test_bad_known_outcome_is_a_config_error(tmp_path):
     import yaml
     cfgs = tmp_path / "cfgs"
     cfgs.mkdir()
-    (cfgs / "a.yaml").write_text(yaml.safe_dump(base(name="a", known_outcome="MAYBE")))
+    (cfgs / "a.yaml").write_text(yaml.safe_dump(base(name="a", known_outcome="MAYBE")), encoding="utf-8")
     assert main(["batch", str(cfgs), "--out", str(tmp_path / "out")]) == 5
+
+
+def test_output_survives_a_stream_that_is_not_utf8(write_config, tmp_path):
+    """On Windows a redirected stdout is cp1252, which has no σ, ν or −."""
+    import os
+    import subprocess
+    import sys
+    env = dict(os.environ, PYTHONIOENCODING="cp1252", PYTHONUTF8="0")
+    for argv in (["validate"], ["materials"],
+                 ["screen", str(write_config(base())), "--out", str(tmp_path / "out")]):
+        proc = subprocess.run([sys.executable, "-m", "plygate.cli", *argv],
+                              capture_output=True, env=env, timeout=300)
+        assert proc.returncode == 0, proc.stderr.decode("utf-8", "replace")[-600:]
+        proc.stdout.decode("utf-8")

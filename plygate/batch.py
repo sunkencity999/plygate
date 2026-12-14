@@ -146,8 +146,8 @@ def run_batch(paths, out, html_reports=True, render=True, weights=None, html=Non
     out.mkdir(parents=True, exist_ok=True)
     (out / "batch_summary.json").write_text(json.dumps(
         {"overall": overall, "counts": counts, "retrospective": retro, "results": rows},
-        indent=2) + "\n")
-    with (out / "batch_summary.csv").open("w", newline="") as fh:
+        indent=2) + "\n", encoding="utf-8")
+    with (out / "batch_summary.csv").open("w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
@@ -196,4 +196,4 @@ def _write_html(path, rows, counts, overall, linked, retro=None):
         f"{retro_html}"
         "<div class='tablewrap'><table><thead><tr><th>Config</th><th>Screen</th><th>Verdict</th>"
         f"{retro_head}<th>Key numbers</th><th>First reason</th></tr></thead><tbody>{body}</tbody></table></div>"
-        "</div></body></html>\n")
+        "</div></body></html>\n", encoding="utf-8")

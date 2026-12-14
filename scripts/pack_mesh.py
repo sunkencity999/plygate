@@ -61,7 +61,7 @@ def main(argv):
     run_dir = Path(argv[1])
     dest = Path(argv[2]) if len(argv) == 3 else run_dir
     dest.mkdir(parents=True, exist_ok=True)
-    (dest / "mesh.json").write_text(json.dumps(pack(run_dir), separators=(",", ":")) + "\n")
+    (dest / "mesh.json").write_text(json.dumps(pack(run_dir), separators=(",", ":")) + "\n", encoding="utf-8")
     print(f"wrote {dest / 'mesh.json'}")
 
 

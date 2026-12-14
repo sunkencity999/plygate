@@ -79,7 +79,7 @@ def run_validation(out=None, quiet=False, verbose=True) -> int:
         out = Path(out)
         out.mkdir(parents=True, exist_ok=True)
         path = out / RESULTS_FILENAME
-        path.write_text(json.dumps(results, indent=2, ensure_ascii=False) + "\n")
+        path.write_text(json.dumps(results, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         if not quiet:
             print(f"results: {path}")
     return EXIT_CODES[PASS] if results["status"] == "pass" else EXIT_CODES[ERROR]

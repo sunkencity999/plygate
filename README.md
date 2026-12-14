@@ -1,5 +1,7 @@
 # PlyGate
 
+**Website: [sunkencity999.github.io/plygate](https://sunkencity999.github.io/plygate/)**, with a live demo, the tutorial, the evidence and the reference.
+
 PlyGate is a go/no-go pre-screen for composite laminate layups. You describe a
 laminate in a short YAML file; PlyGate checks it against handbook design rules,
 first-ply-failure margins and panel buckling, and returns **PASS**, **MARGINAL**

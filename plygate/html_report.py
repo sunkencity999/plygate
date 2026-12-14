@@ -243,5 +243,5 @@ def render_html(report: dict, out_dir=None) -> str:
 
 def write_html(report: dict, out_dir) -> Path:
     path = Path(out_dir) / HTML_FILENAME
-    path.write_text(render_html(report, out_dir))
+    path.write_text(render_html(report, out_dir), encoding="utf-8")
     return path

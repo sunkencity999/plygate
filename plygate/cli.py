@@ -217,7 +217,20 @@ def build_parser():
     return parser
 
 
+def _utf8_streams():
+    """Output uses characters such as σ, ν and ×. On Windows a redirected stream
+    defaults to the ANSI code page and would raise on them, so switch it to UTF-8."""
+    for stream in (sys.stdout, sys.stderr):
+        encoding = (getattr(stream, "encoding", None) or "").lower().replace("-", "")
+        if encoding != "utf8" and hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8")
+            except (ValueError, OSError):
+                pass
+
+
 def main(argv=None):
+    _utf8_streams()
     args = build_parser().parse_args(argv)
     if args.command in ("screen", "drape", "check"):
         print(BANNER)
