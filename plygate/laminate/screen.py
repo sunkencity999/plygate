@@ -39,12 +39,19 @@ from ..common import (ConfigError, EXIT_CODES, FAIL, MARGINAL, OUT_OF_ENVELOPE,
 from . import buckling as buck
 from . import clt, failure, loads as loads_mod, rules as rules_mod
 from . import sandwich as sw
+from . import stiffened as sf
 from .layup import describe, normalize_angle, parse_layup, to_notation
 from .materials import Material, resolve
 
 _TOP = {"name", "kind", "material", "material_file", "layup", "plies",
         "ply_thickness_mm", "panel", "loads", "loads_file", "condition", "thermal",
-        "sandwich", "criteria", "rules", "notes", "known_outcome"}
+        "sandwich", "stiffened", "criteria", "rules", "notes", "known_outcome"}
+_STIFFENED = {"pitch_mm", "length_mm", "width_mm", "stiffener_count", "end_fixity",
+              "stiffener"}
+_STIFFENER = {"type", "layup", "cap_layup", "material", "ply_thickness_mm", "height_mm",
+              "flange_width_mm", "crown_width_mm", "web_angle_deg", "foot_width_mm",
+              "fcu_mpa"}
+MAX_STIFFENERS_MODELLED = 8
 _SANDWICH = {"core", "core_file", "core_thickness_mm", "ribbon_direction", "top_face",
              "wrinkling_factor", "dimpling_factor"}
 _PANEL = {"a_mm", "b_mm", "edges"}
@@ -81,6 +88,14 @@ NOT_COVERED = [
     "transverse shear and through-thickness stresses",
     "fatigue, creep and manufacturing defects",
     "progressive failure after the first ply fails",
+]
+STIFFENED_NOT_COVERED = [
+    "stiffened panel: postbuckling (a skin that buckles is a failure here), "
+    "skin-stiffener separation and pull-off, stiffener run-outs",
+    "stiffened panel: rolling and distortion of the stiffener cross-section, and "
+    "the restraint the walls give each other",
+    "stiffened panel: bending and pressure loads, curvature, and the frames or ribs "
+    "that support the panel",
 ]
 SANDWICH_NOT_COVERED = [
     "sandwich: core crushing and face denting under local loads, flatwise tension "
@@ -162,6 +177,17 @@ class ScreenSpec:
         if len(self.plies) > 400:
             raise ConfigError(f"layup: {len(self.plies)} plies is more than the "
                               f"400-ply limit")
+
+        # ---- stiffened panel: the plies are the skin -----------------------------
+        self.stiffened = None
+        if raw.get("stiffened") is not None:
+            if self.sandwich is not None:
+                raise ConfigError("config: give either `sandwich` or `stiffened`, not both")
+            if raw.get("panel") is not None:
+                raise ConfigError("config: with `stiffened`, leave `panel` out: the "
+                                  "panel is described by stiffened.length_mm and "
+                                  "stiffened.width_mm")
+            self._add_stiffened(raw["stiffened"], default_mat, t_override, material_file)
 
         # ---- panel ------------------------------------------------------------
         self.panel = None
@@ -295,6 +321,96 @@ class ScreenSpec:
                               f"(xt, xc, yt, yc, s12) are missing for "
                               f"{', '.join(missing)}")
 
+    def _add_stiffened(self, raw, default_mat, t_override, material_file):
+        cfg = check_keys(raw, _STIFFENED, "stiffened")
+        for key in ("pitch_mm", "length_mm", "stiffener"):
+            if cfg.get(key) is None:
+                raise ConfigError(f"stiffened: missing '{key}'")
+        pos = dict(minimum=0, exclusive_min=True)
+        pitch = number(cfg["pitch_mm"], "stiffened.pitch_mm", **pos) * 1e-3
+        length = number(cfg["length_mm"], "stiffened.length_mm", **pos) * 1e-3
+        if (cfg.get("width_mm") is None) == (cfg.get("stiffener_count") is None):
+            raise ConfigError("stiffened: give either width_mm (the panel width between "
+                              "its side supports) or stiffener_count")
+        if cfg.get("stiffener_count") is not None:
+            count = int(number(cfg["stiffener_count"], "stiffened.stiffener_count",
+                               minimum=1, maximum=200, integer=True))
+        else:
+            width = number(cfg["width_mm"], "stiffened.width_mm", **pos) * 1e-3
+            count = int(round(width / pitch))
+            if count < 1 or abs(count * pitch - width) > 1e-6 * width:
+                raise ConfigError(f"stiffened.width_mm: must be a whole number of "
+                                  f"pitches (the stiffeners sit half a pitch from each "
+                                  f"side and one pitch apart); {width * 1e3:g} mm is "
+                                  f"{width / pitch:.3g} pitches")
+        fixity = number(cfg.get("end_fixity", 1.0), "stiffened.end_fixity", minimum=1.0,
+                        maximum=4.0)
+        st = check_keys(cfg["stiffener"], _STIFFENER, "stiffened.stiffener")
+        kind = str(st.get("type", "blade")).lower()
+        if kind not in sf.TYPES:
+            raise ConfigError(f"stiffened.stiffener.type: must be one of "
+                              f"{', '.join(sf.TYPES)}; got {kind!r}")
+        needed = {"blade": ("height_mm",), "tee": ("height_mm", "flange_width_mm"),
+                  "hat": ("height_mm", "crown_width_mm")}[kind]
+        allowed = set(needed) | {"type", "layup", "cap_layup", "material",
+                                 "ply_thickness_mm", "foot_width_mm", "fcu_mpa"}
+        if kind == "hat":
+            allowed.add("web_angle_deg")
+        for key in st:
+            if key not in allowed:
+                raise ConfigError(f"stiffened.stiffener.{key}: does not apply to a "
+                                  f"{kind} stiffener")
+        for key in needed + ("layup",):
+            if st.get(key) is None:
+                raise ConfigError(f"stiffened.stiffener: a {kind} stiffener needs '{key}'")
+        if kind == "blade" and st.get("cap_layup") is not None:
+            raise ConfigError("stiffened.stiffener.cap_layup: a blade has no cap")
+        mat = (resolve(st["material"], material_file, "stiffened.stiffener.material")
+               if st.get("material") is not None else default_mat)
+        if mat is None:
+            raise ConfigError("stiffened.stiffener: no material (set `material` at the "
+                              "top level or on the stiffener)")
+        t_ply = (number(st["ply_thickness_mm"], "stiffened.stiffener.ply_thickness_mm",
+                        **pos) * 1e-3 if st.get("ply_thickness_mm") is not None
+                 else t_override or mat.ply_thickness)
+        if not t_ply:
+            raise ConfigError(f"material '{mat.name}' has no ply thickness; set "
+                              f"stiffened.stiffener.ply_thickness_mm")
+        dims = {"height": number(st["height_mm"], "stiffened.stiffener.height_mm",
+                                 **pos) * 1e-3}
+        for key, name in (("flange_width_mm", "flange_width"),
+                          ("crown_width_mm", "crown_width"), ("foot_width_mm", "foot_width")):
+            if st.get(key) is not None:
+                dims[name] = number(st[key], f"stiffened.stiffener.{key}", **pos) * 1e-3
+        if st.get("web_angle_deg") is not None:
+            dims["web_angle"] = number(st["web_angle_deg"],
+                                       "stiffened.stiffener.web_angle_deg",
+                                       minimum=30.0, maximum=90.0)
+        base = sf.base_width(kind, dims)
+        if base + dims.get("foot_width", 0.0) >= pitch:
+            raise ConfigError("stiffened: the stiffener is wider than the pitch")
+        web = parse_layup(st["layup"])
+        cap = parse_layup(st["cap_layup"]) if st.get("cap_layup") is not None else web
+        self.materials.setdefault(mat.name, mat)
+        self.stiffened = {
+            "pitch": pitch, "length": length, "count": count, "width": count * pitch,
+            "end_fixity": fixity, "type": kind, "dims": dims, "material": mat,
+            "ply_thickness": t_ply, "web_angles": web, "cap_angles": cap,
+            "web_text": st["layup"] if isinstance(st["layup"], str) else to_notation(web),
+            "cap_text": (st["cap_layup"] if isinstance(st.get("cap_layup"), str) else None),
+            "base": base,
+            "fcu": (number(st["fcu_mpa"], "stiffened.stiffener.fcu_mpa", **pos) * 1e6
+                    if st.get("fcu_mpa") is not None else None)}
+
+    def skin_resultant(self, lc, state):
+        """The running load the skin itself carries in a load case: all of it, or
+        for a stiffened panel the skin's share of the axial load."""
+        if self.stiffened is None:
+            return lc["N"]
+        n = np.array(lc["N"], dtype=float)
+        n[0] = state.section.skin_load(n[0])
+        return n
+
     def _add_sandwich(self, raw, default_mat, t_override, base_dir):
         cfg = check_keys(raw, _SANDWICH, "sandwich")
         for key in ("core", "core_thickness_mm"):
@@ -342,7 +458,8 @@ class ScreenSpec:
         """A copy of this screen with another stacking sequence: the same
         material and ply thickness, the same panel, loads and settings.  For a
         sandwich, `angles` is the bottom face and the top face is its mirror."""
-        if len(self.materials) != 1 or len({t for _, _, t in self.ply_defs}) != 1:
+        if (len({m.name for _, m, _ in self.ply_defs}) != 1
+                or len({t for _, _, t in self.ply_defs}) != 1):
             raise ConfigError("a layup can be swapped only when every ply has the same "
                               "material and thickness")
         if self.sandwich is not None and not self.sandwich["mirrored"]:
@@ -486,6 +603,23 @@ class ScreenSpec:
                             else self.sandwich["top_face"],
                 "wrinkling_factor": self.sandwich["wrinkling_factor"],
                 "dimpling_factor": self.sandwich["dimpling_factor"]},
+            "stiffened": None if self.stiffened is None else {
+                "pitch_mm": round(self.stiffened["pitch"] * 1e3, 6),
+                "length_mm": round(self.stiffened["length"] * 1e3, 6),
+                "width_mm": round(self.stiffened["width"] * 1e3, 6),
+                "stiffener_count": self.stiffened["count"],
+                "end_fixity": self.stiffened["end_fixity"],
+                "stiffener": {
+                    "type": self.stiffened["type"],
+                    "material": self.stiffened["material"].name,
+                    "ply_thickness_mm": round(self.stiffened["ply_thickness"] * 1e3, 6),
+                    "layup": self.stiffened["web_text"],
+                    "cap_layup": self.stiffened["cap_text"],
+                    **{f"{k}_mm" if k != "web_angle" else "web_angle_deg":
+                       (round(v * 1e3, 6) if k != "web_angle" else v)
+                       for k, v in self.stiffened["dims"].items()},
+                    "fcu_mpa": None if self.stiffened["fcu"] is None
+                               else self.stiffened["fcu"] / 1e6}},
             "thermal": ({"cure_temperature_c": self.cure_temperature,
                          "service_temperature_c": self.service_temperature,
                          "delta_t_c": self.thermal_delta}
@@ -550,6 +684,26 @@ class ConditionState:
             self.design_strain_source = "material data" if merged else None
         self._thermal = None
         self._panels = {}
+        self.section = None
+        if spec.stiffened is not None:
+            cfg = spec.stiffened
+            mat = cfg["material"].at(condition)
+            strengths = _strengths(mat, spec.knockdown) if mat.has_strengths else None
+
+            def laminate(angles):
+                return [_ply(a, mat, cfg["ply_thickness"]) for a in angles]
+            web, cap = laminate(cfg["web_angles"]), laminate(cfg["cap_angles"])
+            walls = sf.walls_for(cfg["type"], cfg["dims"], web, [strengths] * len(web),
+                                 cap, [strengths] * len(cap),
+                                 skin_offset=0.5 * sum(p.thickness for p in self.plies))
+            sym = bool(np.abs(self.B).max() <= 1e-9 * np.abs(self.A).max()
+                       * sum(p.thickness for p in self.plies))
+            skin_D = self.D if sym else self.D - self.B @ np.linalg.solve(self.A, self.B)
+            self.section = sf.Section(cfg["type"], walls, cfg["pitch"], cfg["length"],
+                                      self.A, skin_D,
+                                      sum(p.thickness for p in self.plies),
+                                      base=cfg["base"], end_fixity=cfg["end_fixity"],
+                                      fcu_override=cfg["fcu"])
 
     def thermal_unit(self):
         """Residual state per kelvin of temperature change: (ε0, κ, ply states)."""
@@ -558,6 +712,17 @@ class ConditionState:
             eps0, kappa = clt.midplane_response(self.A, self.B, self.D, n_t, m_t)
             self._thermal = (eps0, kappa, clt.ply_states(self.plies, eps0, kappa, 1.0))
         return self._thermal
+
+    def stiffened_panel(self, spec):
+        """The discrete-stiffener buckling model of this panel (built once)."""
+        if "stiffened" not in self._panels:
+            cfg, sec = spec.stiffened, self.section
+            count = min(cfg["count"], MAX_STIFFENERS_MODELLED)
+            positions = [(i + 0.5) * cfg["pitch"] for i in range(count)]
+            self._panels["stiffened"] = buck.StiffenedPanel(
+                sec.skin_D, cfg["length"], count * cfg["pitch"], positions,
+                sec.stiffener_ei, sec.torsion_stiffness())
+        return self._panels["stiffened"]
 
     def thin_panel(self, D_eff, a, b):
         """The same panel by thin-plate theory, to show what core shear costs."""
@@ -635,6 +800,30 @@ def laminate_summary(spec: ScreenSpec, state: "ConditionState"):
     }
     if state.label:
         out["condition"] = state.label
+    if spec.stiffened is not None:
+        sec, cfg = state.section, spec.stiffened
+        rho = cfg["material"].density
+        extra = rho * sec.area_stiffener / cfg["pitch"] if rho and areal > 0 else None
+        out["stiffened"] = {
+            "stiffener": cfg["type"], "pitch_mm": round(cfg["pitch"] * 1e3, 6),
+            "length_mm": round(cfg["length"] * 1e3, 6),
+            "width_mm": round(cfg["width"] * 1e3, 6), "stiffener_count": cfg["count"],
+            "walls": [{"name": w.name, "count": w.count,
+                       "width_mm": round(w.width * 1e3, 4),
+                       "thickness_mm": round(w.thickness * 1e3, 4),
+                       "b_over_t": round(w.width / w.thickness, 2),
+                       "edges": {"free": "one edge free", "supported": "both edges supported",
+                                 "attached": "bonded to the skin"}[w.edges]}
+                      for w in sec.walls],
+            "skin_share_of_axial_load": round(sec.skin_share, 4),
+            "axial_stiffness_per_pitch_MN": round(sec.EA / 1e6, 4),
+            "bending_stiffness_per_pitch_N_m2": round(sec.EI, 3),
+            "neutral_axis_above_skin_midsurface_mm": round(sec.zbar * 1e3, 4),
+            "stiffener_torsion_stiffness_N_m2": round(sec.torsion_stiffness(), 4),
+            "smeared_D11_N_mm": round(sec.EI / cfg["pitch"] * 1e3, 1),
+            "areal_mass_with_stiffeners_kg_m2": (round(areal + extra, 4)
+                                                 if extra is not None else None),
+            "note": "the ply count, thickness and moduli above describe the skin"}
     if spec.sandwich is not None:
         g = state.geometry
         out["thickness_mm"] = round(spec.total_thickness * 1e3, 6)
@@ -753,7 +942,8 @@ def strength_check(spec: ScreenSpec):
     for lc in spec.loads:
         state = spec.state(lc["condition"])
         fos = spec.fos if lc["type"] == "limit" else 1.0
-        eps0, kappa = clt.midplane_response(state.A, state.B, state.D, lc["N"], lc["M"])
+        eps0, kappa = clt.midplane_response(state.A, state.B, state.D,
+                                            spec.skin_resultant(lc, state), lc["M"])
         states = clt.ply_states(state.plies, eps0, kappa)
         delta_t = lc["delta_t"]
         residual = state.thermal_unit()[2] if delta_t else None
@@ -868,7 +1058,8 @@ def design_strain_check(spec: ScreenSpec):
             continue
         sources.add(state.design_strain_source)
         fos = spec.fos if lc["type"] == "limit" else 1.0
-        eps0, kappa = clt.midplane_response(state.A, state.B, state.D, lc["N"], lc["M"])
+        eps0, kappa = clt.midplane_response(state.A, state.B, state.D,
+                                            spec.skin_resultant(lc, state), lc["M"])
         worst = {"tension": 0.0, "compression": 0.0, "shear": 0.0}
         for z in (-h / 2, 0.0, h / 2):
             e_max, e_min, g_max = clt.principal_strains(eps0 + z * kappa)
@@ -1007,6 +1198,232 @@ def buckling_check(spec: ScreenSpec, symmetric):
     check.update(status=_worst_status(statuses), load_case_count=len(cases),
                  governing=_governing(cases), load_cases=cases)
     return check, _limit_reasons(entries, "buckling"), findings
+
+
+def stiffened_buckling_check(spec: ScreenSpec):
+    """Buckling of a stiffened panel by the discrete-stiffener model.
+    Returns (check dict, reasons, envelope findings)."""
+    cfg = spec.stiffened
+    findings, entries, cases, statuses = [], [], [], []
+    modelled = min(cfg["count"], MAX_STIFFENERS_MODELLED)
+    check = {"edges": "simply_supported",
+             "edges_description": "all four edges of the panel simply supported",
+             "span_to_thickness": round(cfg["pitch"] / sum(p.thickness for p in spec.plies), 2),
+             "method": sf.METHODS["panel_buckling"],
+             "panel_mm": {"length": round(cfg["length"] * 1e3, 3),
+                          "width": round(modelled * cfg["pitch"] * 1e3, 3)},
+             "stiffeners_modelled": modelled}
+    if modelled < cfg["count"]:
+        findings.append({
+            "severity": "info", "check": "stiffened_width",
+            "message": f"the panel has {cfg['count']} stiffeners; panel buckling is "
+                       f"solved for a panel {modelled} pitches wide, simply supported at "
+                       f"its sides. Skin buckling between stiffeners is the same in the "
+                       f"wider panel. Overall buckling is not: the side supports help the "
+                       f"narrower model more, so rely on the column check for it, which "
+                       f"takes no support from the sides"})
+    if check["span_to_thickness"] < SPAN_THICKNESS_OK:
+        findings.append({
+            "severity": "marginal", "check": "buckling_thin_plate",
+            "message": f"the skin between stiffeners has a width-to-thickness ratio of "
+                       f"{check['span_to_thickness']:.1f}, below {SPAN_THICKNESS_OK:g}: "
+                       f"thin-plate theory over-predicts its buckling load, so the "
+                       f"buckling margins are optimistic"})
+    if cfg["type"] == "hat":
+        findings.append({
+            "severity": "info", "check": "stiffened_hat",
+            "message": "a hat stiffener is attached to the skin along one line in the "
+                       "buckling model, with its closed-cell torsional stiffness. The "
+                       "skin under the hat and the support its two feet give are not "
+                       "modelled separately"})
+    for lc in spec.loads:
+        state = spec.state(lc["condition"])
+        sec = state.section
+        fos = spec.buckling_fos if lc["type"] == "limit" else 1.0
+        nx, ny, nxy = (float(v) for v in lc["N"])
+        lam = state.stiffened_panel(spec).factor(sec.skin_load(nx), ny, nxy,
+                                                 sec.stiffener_force(nx))
+        entry = {"name": lc["name"], "type": lc["type"], "factor_of_safety": fos}
+        if lc["condition"]:
+            entry["condition"] = lc["condition"]
+        if math.isinf(lam):
+            entry.update(status="pass", load_factor=None, margin_of_safety=None,
+                         note="no compressive or shear in-plane load: cannot buckle")
+            statuses.append("pass")
+        else:
+            ms = lam / fos - 1.0
+            status = _margin_status(ms, spec.marginal_margin)
+            statuses.append(status)
+            entry.update(status=status, load_factor=_finite(lam),
+                         margin_of_safety=_finite(ms))
+            if status != "pass":
+                tag = f" [{lc['condition']}]" if lc["condition"] else ""
+                entries.append((ms, (
+                    f"buckling: load case '{lc['name']}'{tag} "
+                    f"{'buckles' if status == 'fail' else 'has a thin buckling margin'}"
+                    f": the stiffened panel buckles at {lam:.2f}x the applied load "
+                    f"against a factor of {fos:g} (margin of safety {ms:+.2f})")))
+        cases.append(entry)
+    check.update(status=_worst_status(statuses), load_case_count=len(cases),
+                 governing=_governing(cases), load_cases=cases)
+    return check, _limit_reasons(entries, "buckling"), findings
+
+
+STIFFENED_MODES = ("stiffener_strength", "stiffener_buckling", "crippling", "column")
+_STIFFENED_TEXT = {"stiffener_strength": "stiffener first-ply failure",
+                   "stiffener_buckling": "buckling of a stiffener wall",
+                   "crippling": "stiffener crippling",
+                   "column": "column buckling of the stiffener with its skin"}
+
+
+def stiffened_check(spec: ScreenSpec):
+    """Stiffener strength, wall buckling, crippling and column buckling for every
+    load case.  Returns (check dict, reasons, envelope findings)."""
+    cfg = spec.stiffened
+    cases, statuses, entries, findings = [], [], [], []
+    base = spec.state(spec.condition).section
+    fcc, details = base.crippling_stress()
+    critical, mode, euler, crush = base.column()
+    for lc in spec.loads:
+        state = spec.state(lc["condition"])
+        sec = state.section
+        fos_stab = spec.buckling_fos if lc["type"] == "limit" else 1.0
+        fos_str = spec.fos if lc["type"] == "limit" else 1.0
+        nx = float(lc["N"][0])
+        strain = sec.strain(nx)
+        entry = {"name": lc["name"], "type": lc["type"],
+                 "axial_strain_microstrain": round(strain * 1e6, 1),
+                 "skin_load_n_mm": round(sec.skin_load(nx) / 1e3, 3),
+                 "stiffener_force_kn": round(sec.stiffener_force(nx) / 1e3, 4)}
+        if lc["condition"]:
+            entry["condition"] = lc["condition"]
+        modes = {}
+        # strength of the stiffener laminates
+        best = (math.inf, None, None)
+        seen = set()
+        for w in sec.walls:
+            key = tuple(p.angle_deg for p in w.plies)
+            if key in seen or any(x is None for x in w.strengths) or nx == 0:
+                continue
+            seen.add(key)
+            A, B, D = clt.abd(w.plies)
+            eps0, kappa = clt.midplane_response(A, B, D, np.array([w.ea * strain, 0, 0]),
+                                                np.zeros(3))
+            for st in clt.ply_states(w.plies, eps0, kappa):
+                ratio, fmode = failure.strength_ratio(
+                    spec.criterion, st, w.strengths[st["ply"] - 1], w.plies[st["ply"] - 1])
+                if ratio < best[0]:
+                    best = (ratio, f"{w.name}, ply {st['ply']} ({st['angle_deg']:g}°)", fmode)
+        if math.isinf(best[0]):
+            modes["stiffener_strength"] = {"status": "pass", "margin_of_safety": None,
+                                           "note": "no axial load" if nx == 0
+                                           else "no strengths for the stiffener material"}
+        else:
+            ms = best[0] / fos_str - 1.0
+            modes["stiffener_strength"] = {
+                "status": _margin_status(ms, spec.marginal_margin),
+                "margin_of_safety": _finite(ms), "load_factor": _finite(best[0]),
+                "factor_of_safety": fos_str, "where": best[1], "mode": best[2]}
+        if nx >= 0:
+            for m in ("stiffener_buckling", "crippling", "column"):
+                modes[m] = {"status": "pass", "margin_of_safety": None,
+                            "note": "the stiffeners are not in compression"}
+        else:
+            lam, wall = sec.local_buckling(nx)
+            ms = lam / fos_stab - 1.0
+            modes["stiffener_buckling"] = {
+                "status": _margin_status(ms, spec.marginal_margin),
+                "margin_of_safety": _finite(ms), "load_factor": _finite(lam),
+                "factor_of_safety": fos_stab, "where": wall}
+            fcc_c, _ = sec.crippling_stress()
+            if fcc_c is None:
+                modes["crippling"] = {"status": "not_evaluated", "margin_of_safety": None,
+                                      "note": "no compression strength for the stiffener"}
+            else:
+                stress = -strain * sec.stiffener_modulus
+                lam = fcc_c / stress
+                ms = lam / fos_stab - 1.0
+                modes["crippling"] = {
+                    "status": _margin_status(ms, spec.marginal_margin),
+                    "margin_of_safety": _finite(ms), "load_factor": _finite(lam),
+                    "factor_of_safety": fos_stab,
+                    "stress_mpa": round(stress / 1e6, 2),
+                    "allowable_mpa": round(fcc_c / 1e6, 2)}
+            p_cr, kind, _, _ = sec.column()
+            lam = p_cr / (-nx * cfg["pitch"])
+            ms = lam / fos_stab - 1.0
+            modes["column"] = {
+                "status": _margin_status(ms, spec.marginal_margin),
+                "margin_of_safety": _finite(ms), "load_factor": _finite(lam),
+                "factor_of_safety": fos_stab, "formula": kind,
+                "critical_load_kn": round(p_cr / 1e3, 3),
+                "applied_load_kn": round(-nx * cfg["pitch"] / 1e3, 3)}
+        rated = {m: v for m, v in modes.items() if v["margin_of_safety"] is not None}
+        entry["modes"] = modes
+        if rated:
+            worst = min(rated, key=lambda m: rated[m]["margin_of_safety"])
+            r = rated[worst]
+            entry.update(status=r["status"], margin_of_safety=r["margin_of_safety"],
+                         critical_mode=worst)
+            if r["status"] != "pass":
+                tag = f" [{lc['condition']}]" if lc["condition"] else ""
+                where = f" ({r['where']})" if r.get("where") else ""
+                entries.append((r["margin_of_safety"], (
+                    f"stiffened panel: load case '{lc['name']}'{tag} "
+                    f"{'fails' if r['status'] == 'fail' else 'has a thin margin in'} "
+                    f"{_STIFFENED_TEXT[worst]}{where}: it is reached at "
+                    f"{r['load_factor']:.2f}x the applied load against a factor of "
+                    f"{r['factor_of_safety']:g} (margin of safety "
+                    f"{r['margin_of_safety']:+.2f})")))
+        else:
+            entry.update(status="pass", margin_of_safety=None, critical_mode=None)
+        statuses.append(entry["status"])
+        cases.append(entry)
+
+    findings.append({
+        "severity": "info", "check": "stiffened_method",
+        "message": "nx is taken as the running load of the whole panel and is shared "
+                   "between skin and stiffeners at uniform strain; ny and nxy act on "
+                   "the skin. Stiffener walls are treated as simply supported where "
+                   "they join, which is conservative, and crippling uses the "
+                   "MIL-HDBK-17 preliminary-design curves with an estimated "
+                   "compression strength unless fcu_mpa is given"})
+    if fcc is not None:
+        for w in base.walls:
+            zero, angle = w.share_of_45_and_0()
+            if w.edges in sf.CRIPPLING and (zero < 0.25 or angle < 0.25):
+                findings.append({
+                    "severity": "marginal", "check": "stiffened_crippling_range",
+                    "message": f"the {w.name} laminate has {zero * 100:.0f}% of 0° and "
+                               f"{angle * 100:.0f}% of ±45° plies; the crippling curves "
+                               f"are recommended for laminates with at least 25% of "
+                               f"each"})
+                break
+    if any(np.any(lc["M"] != 0) for lc in spec.loads):
+        findings.append({
+            "severity": "marginal", "check": "stiffened_moments",
+            "message": "bending moments are given, but a stiffened panel in bending "
+                       "is not covered: the moments were applied to the skin laminate "
+                       "alone, which is not how the panel carries them"})
+    if any(lc["delta_t"] for lc in spec.loads):
+        findings.append({
+            "severity": "info", "check": "stiffened_thermal",
+            "message": "thermal residual stress is included in the skin strength check "
+                       "only: not in the stiffeners and not in any buckling check"})
+    check = {"status": _worst_status(statuses), "load_case_count": len(cases),
+             "governing": _governing(cases), "methods": sf.METHODS,
+             "crippling": {"fcc_mpa": None if fcc is None else round(fcc / 1e6, 2),
+                           "walls": details},
+             "column": {"formula": mode, "euler_load_kn": round(euler / 1e3, 3),
+                        "crippling_load_kn": None if crush is None else round(crush / 1e3, 3),
+                        "critical_load_kn": round(critical / 1e3, 3),
+                        "effective_length_mm": round(cfg["length"] / math.sqrt(
+                            cfg["end_fixity"]) * 1e3, 3)},
+             "load_cases": cases}
+    g = check["governing"]
+    if g is not None:
+        g["mode"] = next(c["critical_mode"] for c in cases if c["name"] == g["name"])
+    return check, _limit_reasons(entries, "stiffened panel"), findings
 
 
 SANDWICH_MODES = ("wrinkling", "dimpling", "crimping", "core_shear")
@@ -1270,7 +1687,16 @@ def evaluate(spec: ScreenSpec, config_path=None):
                                     "only that the layup follows the design rules"})
 
     # ---- buckling ---------------------------------------------------------------
-    if spec.panel and spec.loads:
+    if spec.stiffened is not None and spec.loads:
+        checks["buckling"], rs, fs = stiffened_buckling_check(spec)
+        statuses.append(checks["buckling"]["status"])
+        reasons += rs
+        findings += fs
+        checks["stiffened"], rs, fs = stiffened_check(spec)
+        statuses.append(checks["stiffened"]["status"])
+        reasons += rs
+        findings += fs
+    elif spec.panel and spec.loads:
         checks["buckling"], rs, fs = buckling_check(spec, symmetric)
         if checks["buckling"]["status"] != "not_evaluated":
             statuses.append(checks["buckling"]["status"])
@@ -1306,8 +1732,9 @@ def evaluate(spec: ScreenSpec, config_path=None):
     env_status = "marginal" if any(f["severity"] == "marginal" for f in findings) else "ok"
     report["envelope"] = {"status": env_status, "findings": findings}
     report["checks"] = checks
-    report["not_covered"] = NOT_COVERED + (SANDWICH_NOT_COVERED
-                                           if spec.sandwich is not None else [])
+    report["not_covered"] = (NOT_COVERED
+                             + (SANDWICH_NOT_COVERED if spec.sandwich is not None else [])
+                             + (STIFFENED_NOT_COVERED if spec.stiffened is not None else []))
     if "fail" in statuses:
         verdict = FAIL
     elif "marginal" in statuses:
@@ -1322,6 +1749,9 @@ def evaluate(spec: ScreenSpec, config_path=None):
                 done.append("design strain cutoffs")
             if checks.get("buckling", {}).get("status") == "pass":
                 done.append("panel buckling")
+            if "stiffened" in checks:
+                done.append("stiffener strength, wall buckling, crippling and column "
+                            "buckling")
             if "sandwich" in checks:
                 done.append("sandwich face wrinkling, intracell buckling, shear "
                             "crimping" + (" and core shear" if any(

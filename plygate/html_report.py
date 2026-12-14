@@ -101,10 +101,38 @@ def _screen_sections(r):
                       f"{lam['sandwich']['face_thickness_mm']['top']:g} mm (top); the "
                       f"moduli below are for the faces alone</dd>"
                       if lam.get("sandwich") else "") +
+                   (f"<dt>Skin</dt><dd>the plies, thickness, shares and moduli here "
+                    f"describe the skin; the stiffeners are in the table below</dd>"
+                    if lam.get("stiffened") else "") +
                    f"<dt>Share by direction</dt><dd>{esc(shares)}</dd>"
                    f"<dt>Effective moduli</dt><dd>Ex {ec['Ex_gpa']:g} GPa · Ey {ec['Ey_gpa']:g} GPa · "
                    f"Gxy {ec['Gxy_gpa']:g} GPa · νxy {ec['nuxy']:g}</dd>"
                    "</dl></div>")
+    stf = (lam or {}).get("stiffened")
+    if stf:
+        walls = [(esc(w["name"]) + (f" ×{w['count']}" if w.get("count", 1) > 1 else ""),
+                  f"<span class='num'>{w['width_mm']:g}</span>",
+                  f"<span class='num'>{w['thickness_mm']:.3g}</span>",
+                  f"<span class='num'>{w['b_over_t']:g}</span>", esc(w["edges"]))
+                 for w in stf["walls"]]
+        out.append("<h2>Stiffened panel</h2><div class='card'><dl class='kv'>"
+                   f"<dt>Stiffeners</dt><dd>{stf['stiffener_count']} {esc(stf['stiffener'])} "
+                   f"stiffeners along x at {stf['pitch_mm']:g} mm pitch</dd>"
+                   f"<dt>Panel</dt><dd>{stf['length_mm']:g} mm long (between ribs) × "
+                   f"{stf['width_mm']:g} mm wide</dd>"
+                   f"<dt>Axial load in the skin</dt><dd>"
+                   f"{stf['skin_share_of_axial_load'] * 100:.0f}% of nx; the stiffeners "
+                   f"carry the rest</dd>"
+                   f"<dt>One stiffener with its skin</dt><dd>EA "
+                   f"{stf['axial_stiffness_per_pitch_MN']:.3g} MN · EI "
+                   f"{stf['bending_stiffness_per_pitch_N_m2']:.4g} N·m² · neutral axis "
+                   f"{stf['neutral_axis_above_skin_midsurface_mm']:.3g} mm above the skin "
+                   f"mid-surface</dd>"
+                   f"<dt>Mass with stiffeners</dt><dd>"
+                   f"{stf['areal_mass_with_stiffeners_kg_m2']:.3g} kg/m²</dd>"
+                   "</dl></div>"
+                   + _table(["Stiffener wall", "Width, mm", "Thickness, mm",
+                             "Width / thickness", "Edges"], walls))
     checks = r.get("checks", {})
     rules = checks.get("design_rules")
     if rules:
@@ -219,6 +247,50 @@ def _screen_sections(r):
                    + _table(["Load case", "Result", "Face wrinkling", "Intracell buckling",
                              "Shear crimping", "Core shear", "Wrinkling detail"], rows)
                    + _more(sand["load_cases"])
+                   + f"<details><summary>Formulas and sources</summary>"
+                     f"<ul class='reasons'>{methods}</ul></details>")
+    stiff = checks.get("stiffened")
+    if stiff and stiff.get("load_cases"):
+        def scell(mode):
+            if mode.get("margin_of_safety") is None:
+                return f"<span class='note'>{esc(mode.get('note', '—'))}</span>"
+            return (f"{_chip(mode['status'])} <span class='num'>"
+                    f"{_fmt(mode['margin_of_safety'])}</span>")
+        rows = []
+        for c in _shown(stiff["load_cases"]):
+            m = c["modes"]
+            rows.append((_case_name(c), _chip(c["status"]),
+                         f"<span class='num'>{c['skin_load_n_mm']:.4g}</span>",
+                         f"<span class='num'>{c['stiffener_force_kn']:.4g}</span>",
+                         scell(m["stiffener_strength"]), scell(m["stiffener_buckling"]),
+                         scell(m["crippling"]), scell(m["column"])))
+        detail = ""
+        crip = stiff.get("crippling") or {}
+        if crip.get("walls"):
+            detail += ("<p class='note'>Crippling strength of the stiffener: "
+                       f"{crip['fcc_mpa']:.0f} MPa. "
+                       + "; ".join(f"{esc(w['wall'])}: width/thickness {w['b_over_t']:g}, "
+                                   f"Fcc/Fcu {w['fcc_over_fcu']:.2f} of "
+                                   f"{w['fcu_mpa']:.0f} MPa" for w in crip["walls"])
+                       + ".</p>")
+        col = stiff.get("column") or {}
+        if col:
+            crush = col.get("crippling_load_kn")
+            detail += ("<p class='note'>Column of one stiffener with its skin, effective "
+                       f"length {col['effective_length_mm']:g} mm: Euler load "
+                       f"{col['euler_load_kn']:.4g} kN"
+                       + (f", crippling load {crush:.4g} kN" if crush else "")
+                       + f", critical load {col['critical_load_kn']:.4g} kN "
+                         f"({esc(col['formula'])}).</p>")
+        methods = "".join(f"<li>{esc(v)}</li>" for v in (stiff.get("methods") or {}).values())
+        out.append("<h2>Stiffeners</h2><p class='note'>Margins of safety by failure "
+                   "mode. Skin strength with its share of the load is in the first-ply "
+                   "failure table above; skin buckling between stiffeners and overall "
+                   "panel buckling are both in the panel buckling table.</p>"
+                   + _table(["Load case", "Result", "Skin load, N/mm", "Force per stiffener, kN",
+                             "Stiffener strength", "Wall buckling", "Crippling", "Column"],
+                            rows)
+                   + _more(stiff["load_cases"]) + detail
                    + f"<details><summary>Formulas and sources</summary>"
                      f"<ul class='reasons'>{methods}</ul></details>")
     if r.get("not_covered"):

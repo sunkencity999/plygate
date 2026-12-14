@@ -960,6 +960,96 @@ def sandwich_hexcel():
         "coefficient to design to is a decision for your stress group.")
 
 
+def _tp2215_panel(example):
+    """One of the three blade-stiffened panels of NASA TP-2215, in inches and
+    pounds as printed: (section, discrete-stiffener panel, smeared plate)."""
+    from ..laminate import stiffened as sf
+    gr = dict(e1=19e6, e2=1.89e6, g12=0.93e6, nu12=0.38)
+
+    def sym(half):                       # half laminate, outside in
+        plies = [clt.Ply(a, t, gr["e1"], gr["e2"], gr["g12"], gr["nu12"]) for a, t in half]
+        return plies + plies[::-1]
+
+    def metal(t):
+        return [clt.Ply(0.0, t, 10.5e6, 10.5e6, 10.5e6 / (2 * 1.32), 0.32)]
+
+    angle = [(45, 1), (-45, 1), (-45, 1), (45, 1)]
+    if example == 1:
+        skin = sym([(a, 0.0055) for a, _ in angle] + [(0, 0.0055), (90, 0.0495)])
+        blade, depth = sym([(a, 0.0055) for a, _ in angle] + [(0, 0.011)]), 1.352
+    elif example == 2:
+        skin, blade, depth = metal(0.084), metal(0.058), 1.352
+    else:
+        skin = sym([(a, 0.00637) for a, _ in angle] + [(0, 0.0249), (90, 0.0416)])
+        blade, depth = sym([(a, 0.00823) for a, _ in angle] + [(0, 0.0675)]), 1.970
+    A, _, D = clt.abd(skin)
+    # the report joins the plates at their mid-surfaces: no offset for the skin thickness
+    wall = sf.Wall("blade", depth, blade, [None] * len(blade), "free", depth / 2.0, 90.0)
+    sec = sf.Section("blade", [wall], 5.0, 30.0, A, D, sum(p.thickness for p in skin))
+    panel = bk.StiffenedPanel(D, 30.0, 30.0, [5.0 * (i + 0.5) for i in range(6)],
+                              sec.stiffener_ei, sec.torsion_stiffness())
+    smeared = bk.Panel(sec.smeared_D(), 30.0, 30.0)
+    return sec, wall, panel, smeared
+
+
+def stiffened_tp2215():
+    """Blade-stiffened panels under compression and shear: NASA TP-2215."""
+    printed = {
+        1: dict(name="composite panel", d11=81614.0, skin=811.35, blade=697.67, cases=[
+            (0, 1.5525, 1.4683), (200, 1.3985, 1.3098), (500, 1.2060, 1.1222),
+            (1000, 0.8397, 0.8222), (2000, 0.4764, 0.4690), (None, 1.0030, 0.9970)]),
+        2: dict(name="aluminium panel", d11=89074.0, skin=842.67, blade=581.84, cases=[
+            (0, 0.8138, 0.9823), (400, 0.7195, 0.8423), (1000, 0.6061, 0.6879),
+            (2000, 0.4444, 0.4637), (5000, 0.1929, 0.1975), (None, 0.9759, 0.9969)]),
+        3: dict(name="heavily loaded composite panel", d11=958850.0, skin=559.71,
+                blade=1117.50, cases=[
+            (0, 6.4424, 9.2435), (500, 5.753, 8.0628), (1000, 5.1630, 6.7945),
+            (2000, 4.124, 4.8627), (4000, 2.4543, 2.6424), (None, 10.076, 10.7300)]),
+    }
+    rows = []
+    for ex, ref in printed.items():
+        sec, wall, panel, smeared = _tp2215_panel(ex)
+        tag = f"example {ex}, {ref['name']}"
+        rows.append(Row(f"{tag}: bending stiffness per unit width along the stiffeners",
+                        ref["d11"], sec.EI / sec.pitch, "lb·in", 0.1))
+        rows.append(Row(f"{tag}: running load in the skin at Nx = 1000 lb/in",
+                        ref["skin"], sec.skin_load(1000.0), "lb/in", 0.1))
+        rows.append(Row(f"{tag}: running load in the blade at Nx = 1000 lb/in",
+                        ref["blade"], sec.wall_load(wall, 1000.0), "lb/in", 0.1))
+        for nx, eal, printed_smeared in ref["cases"]:
+            if nx is None:
+                nx, nxy, label = 1000.0, 0.0, "Nx = 1000, no shear"
+            else:
+                nxy, label = 1000.0, f"Nx = {nx:g}, Nxy = 1000"
+            lam = panel.factor(sec.skin_load(-nx), 0.0, nxy, sec.stiffener_force(-nx))
+            rows.append(Row(f"{tag}: buckling load factor, {label}", eal, lam, "", 7.0,
+                            note="reference: the report's EAL finite-element model"))
+            lam_s = smeared.factor(-nx, 0.0, nxy)
+            rows.append(Row(f"{tag}: the same with the stiffeners smeared into the plate, "
+                            f"{label}", eal, lam_s, "", None, kind="info",
+                            note=f"not used for the check; the report's own smeared "
+                                 f"solution gives {printed_smeared:g}"))
+    return Benchmark(
+        "stiffened-tp2215", "Stiffened panels: buckling under compression and shear",
+        "published",
+        "Stroud, Greene and Anderson, Buckling Loads of Stiffened Panels Subjected to "
+        "Combined Longitudinal Compression and Shear: Results Obtained With PASCO, EAL, "
+        "and STAGS Computer Programs, NASA TP-2215 (1984), Tables III to IX",
+        "https://ntrs.nasa.gov/citations/19840008517",
+        "Three 30 in square panels, each with six blade stiffeners at 5 in pitch, simply "
+        "supported on four edges: a graphite-epoxy panel, an aluminium panel and a "
+        "heavily loaded graphite-epoxy panel. Six combinations of compression and shear "
+        "each. The reference factors are from the report's EAL finite-element models "
+        "(blades modelled as plates), which its STAGS models confirm within 0.5%.",
+        rows,
+        "PlyGate's discrete-stiffener model treats each blade as a line of bending and "
+        "torsional stiffness with a rigid cross-section, so it runs a little above the "
+        "finite-element result where the blade itself deforms (up to 6% here). Smearing "
+        "the stiffeners into an orthotropic plate is shown for comparison: it is close "
+        "in compression but up to 50% too high in shear, which is why PlyGate does not "
+        "use it. The section stiffness and the load share agree to four figures.")
+
+
 def bending_thickness_limit():
     mat = dict(e1=25.0, e2=1.0, g12=0.5, nu12=0.25)
     plies = _lam([0, 90, 90, 0], 0.25, **mat)
@@ -992,5 +1082,5 @@ ALL = [kaw_abd, kaw_response, kaw_failure, nafems_strength, navier_bending, ansy
        nafems_strip, buckling_crossply, buckling_angleply, buckling_shear,
        thermal_nettles, thermal_tsai_hahn, thermal_cross_ply,
        nemeth_analysis, nemeth_tests, garber_moduli, ncamp_moduli, ncamp_environment,
-       strength_onset, buckling_shear_deformable, sandwich_hexcel,
+       strength_onset, buckling_shear_deformable, sandwich_hexcel, stiffened_tp2215,
        buckling_thickness_limit, bending_thickness_limit]

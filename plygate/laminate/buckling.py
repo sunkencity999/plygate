@@ -244,6 +244,85 @@ class ShearPanel:
     _solve = Panel._solve
 
 
+class StiffenedPanel:
+    """A simply supported skin with discrete stiffeners along x.
+
+    The skin is a thin plate (bend-twist terms and shear load kept).  Each
+    stiffener is a line at y = y_s that resists bending of the panel along its
+    length (EI, N·m²) and twisting (GJ, N·m²), and carries its own axial force:
+
+        U = U_skin + Σ_s 1/2 ∫ [EI w,xx(x, y_s)² + GJ w,xy(x, y_s)²] dx
+        W = W_skin + Σ_s 1/2 P_s ∫ w,x(x, y_s)² dx
+
+    One eigenvalue problem then gives skin buckling between the stiffeners,
+    overall buckling, and the mixed modes that shear produces.  The stiffener's
+    cross-section is taken as rigid: buckling of its own walls is a separate
+    check.  Against the finite-element results of NASA TP-2215 for three
+    blade-stiffened panels under compression, shear and both, this model is
+    within -1% to +6% (validation benchmark 'stiffened-tp2215')."""
+
+    def __init__(self, D_skin, a, width, positions, ei, gj, terms=None):
+        count = len(positions)
+        mx, my = terms or self.default_terms(a, width, count)
+        X = _one_d("s", mx, a)
+        Y = _one_d("s", my, width)
+        kron = np.kron
+        D = D_skin
+        K = (D[0, 0] * kron(X[2][2], Y[0][0])
+             + D[0, 1] * (kron(X[2][0], Y[0][2]) + kron(X[0][2], Y[2][0]))
+             + D[1, 1] * kron(X[0][0], Y[2][2])
+             + 4.0 * D[2, 2] * kron(X[1][1], Y[1][1])
+             + 2.0 * D[0, 2] * (kron(X[2][1], Y[0][1]) + kron(X[1][2], Y[1][0]))
+             + 2.0 * D[1, 2] * (kron(X[0][1], Y[2][1]) + kron(X[1][0], Y[1][2])))
+        n = np.arange(1, my + 1)
+        line = np.zeros((my, my))
+        twist = np.zeros((my, my))
+        for y in positions:
+            sin = np.sin(n * math.pi * y / width)
+            cos = (n * math.pi / width) * np.cos(n * math.pi * y / width)
+            line += np.outer(sin, sin)
+            twist += np.outer(cos, cos)
+        K += ei * kron(X[2][2], line) + gj * kron(X[1][1], twist)
+        self._L = cholesky(0.5 * (K + K.T), lower=True)
+        self._gx = kron(X[1][1], Y[0][0])
+        self._gy = kron(X[0][0], Y[1][1])
+        gxy = kron(X[1][0], Y[0][1]) + kron(X[0][1], Y[1][0])
+        self._gxy = gxy
+        self._gs = kron(X[1][1], line)
+        self._cache = {}
+
+    @staticmethod
+    def default_terms(a, width, count):
+        """Half-waves along the stiffeners and across them: enough to resolve
+        skin buckling within one bay."""
+        pitch = width / max(count, 1)
+        mx = int(min(24, max(10, math.ceil(1.5 * a / pitch) + 4)))
+        my = int(min(60, max(16, 6 * count + 6)))
+        return mx, my
+
+    def factor(self, nx_skin=0.0, ny=0.0, nxy=0.0, p_stiffener=0.0):
+        """Smallest positive load factor.  `nx_skin`, `ny`, `nxy` are the skin's
+        running loads (N/m) and `p_stiffener` the axial force in one stiffener
+        (N), tension positive."""
+        key = (float(nx_skin), float(ny), float(nxy), float(p_stiffener))
+        if key not in self._cache:
+            if not any(key):
+                self._cache[key] = math.inf
+            else:
+                G = (key[0] * self._gx + key[1] * self._gy + key[2] * self._gxy
+                     + key[3] * self._gs)
+                G = 0.5 * (G + G.T)
+                L = self._L
+                C = solve_triangular(L, solve_triangular(L, -G, lower=True).T, lower=True)
+                size = C.shape[0]
+                top = float(eigh(0.5 * (C + C.T), eigvals_only=True,
+                                 subset_by_index=[size - 1, size - 1])[0])
+                scale = float(np.abs(C).max())
+                self._cache[key] = (math.inf if top <= 1e-9 * max(scale, 1e-300)
+                                    else 1.0 / top)
+        return self._cache[key]
+
+
 def shear_deformable_closed_form(D, shear, a, b, nx=0.0, ny=0.0, max_waves=40):
     """Exact λ for a specially orthotropic simply supported shear-deformable
     panel under Nx/Ny (compression negative): for each wave pair the rotations

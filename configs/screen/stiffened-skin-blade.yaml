@@ -1,0 +1,35 @@
+# Design screen example 8 of 8: a blade-stiffened panel.
+#
+# `layup` is the skin.  The `stiffened:` section adds equally spaced stiffeners
+# along x.  In each load case nx is the running load of the whole panel (skin
+# and stiffeners together); ny and nxy act on the skin.  The screen shares the
+# axial load at uniform strain and checks: skin strength with its share of the
+# load, panel buckling with the stiffeners as discrete lines of stiffness (skin
+# buckling between stiffeners and overall buckling in one model), and the
+# stiffener itself (strength, buckling of its walls, crippling, column).
+#
+#     plygate screen configs/screen/stiffened-skin-blade.yaml --out results/
+#
+# No postbuckling: a skin that buckles is a failure here.
+name: stiffened-skin-blade
+material: IM7/8552
+layup: "[45/-45/0/90/45/-45/0/90]s"       # skin, 16 plies
+stiffened:
+  pitch_mm: 150
+  length_mm: 600                 # between ribs
+  stiffener_count: 4
+  stiffener:
+    type: blade
+    height_mm: 38
+    layup: "[45/-45/0_3/90/0_3/-45/45]s"   # 22 plies, about 4 mm
+loads:
+  - name: compression
+    nx: -300                     # N/mm over the whole panel
+  - name: compression + shear
+    nx: -220
+    nxy: 70
+  - name: shear
+    nxy: 110
+criteria:
+  failure: tsai_wu
+  factor_of_safety: 1.5
