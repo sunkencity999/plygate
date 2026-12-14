@@ -92,8 +92,9 @@ under "Not verified" below and in the guides
   program allowables.
 - Agreement with Joby validated FEA or test results. No such comparison has
   been made.
-- Windows: the 0.3 code has been run on macOS only so far; CI runs the tests
-  and the validation suite on Linux, macOS and Windows when it is pushed.
+- Windows and Linux: the tests, the validation suite and a small drape solve
+  pass in CI on both. The fourteen examples were run on macOS only; the eight
+  0.2 examples are the ones that were run in full on Windows.
 - The drape preview is unchanged from 0.2 and still has not been re-run on an
   NVIDIA GPU. The new site page was checked in Chrome only.
 
