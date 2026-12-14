@@ -1,0 +1,35 @@
+# Design screen example 7 of 7: a sandwich panel.
+#
+# `layup` is one face, written from its outer surface toward the core.  The
+# other face is its mirror image unless `sandwich: top_face:` says otherwise.
+# The screen then checks the faces at their true distance apart (first-ply
+# failure), panel buckling with the shear flexibility of the core, and the
+# sandwich's own failure modes: face wrinkling, intracell buckling, shear
+# crimping and, where a load case gives transverse shear (qx, qy), core shear.
+#
+#     plygate screen configs/screen/floor-panel-sandwich.yaml --out results/
+#     plygate cores                      # the built-in core library
+#
+# The core data are typical values from the maker's handbook, not design
+# values, and the wrinkling coefficient is a setting for your stress group.
+name: floor-panel-sandwich
+material: IM7/8552
+layup: "[45/-45/0/90]"
+sandwich:
+  core: HRH10-3.0-1/8          # Nomex honeycomb, 48 kg/m3, 1/8 in cell
+  core_thickness_mm: 12.7
+  ribbon_direction: x          # the core's stiffer (L) direction
+panel:
+  a_mm: 600
+  b_mm: 400
+loads:
+  - name: edge compression
+    nx: -120                   # N/mm
+  - name: in-plane shear
+    nxy: 80
+  - name: pressure, panel centre
+    mx: 400                    # N·mm per mm
+    my: 250
+  - name: pressure, panel edge
+    qx: 6                      # N/mm transverse shear
+    qy: 4

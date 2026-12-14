@@ -857,6 +857,109 @@ def buckling_thickness_limit():
         "it reports MARGINAL (up to 14%); below 20 it does not evaluate buckling.")
 
 
+def buckling_shear_deformable():
+    """The solver used for sandwich panels, against published first-order
+    shear-deformation results for a thick solid laminate."""
+    plies = _lam([0, 90, 90, 0], 0.25, 40.0, 1.0, 0.6, 0.25)
+    _, _, D = clt.abd(plies)
+    h = 1.0
+    # G13 = G12 = 0.6 E2 and G23 = 0.5 E2; the 0 and 90 degree plies swap them, so
+    # both laminate shear stiffnesses are K h (G13 + G23) / 2 with K = 5/6
+    shear = (5.0 / 6.0) * h * (0.6 + 0.5) / 2.0
+    rows = []
+    for ratio, ref in ((100, 35.955), (50, 35.356), (20, 31.707), (10, 23.453)):
+        a = ratio * h
+        lam = bk.ShearPanel(D, (shear, shear), a, a).factor(-1.0)
+        rows.append(Row(f"span/thickness = {ratio}", ref, lam * a * a / h ** 3, "", 0.05))
+    a = 5.0
+    lam = bk.ShearPanel(D, (shear, shear), a, a).factor(-1.0)
+    rows.append(Row("span/thickness = 5", 11.575, lam * a * a / h ** 3, "", None, kind="info",
+                    note="the series finds a lower load in a short-wave mode near the "
+                         "shear crimping limit, 11.46"))
+    return Benchmark(
+        "buckling-shear-deformable", "Buckling with transverse shear: thick cross-ply plate",
+        "published",
+        f"{PHAN}, Tables 14-15 (first-order shear deformation column)", PHAN_URL,
+        "Simply supported square [0/90/90/0] plate, E1/E2 = 40, G12 = G13 = 0.6 E2, "
+        "G23 = 0.5 E2, shear correction factor 5/6, uniaxial compression. Values are "
+        "N a² / (E2 h³). This checks the shear-deformable solver that the sandwich "
+        "panel check uses.",
+        rows,
+        "Thin-plate theory gives 36.16 at every thickness.")
+
+
+def sandwich_hexcel():
+    """The worked example of the Hexcel sandwich design handbook."""
+    from ..laminate import sandwich as sw
+    e, nu, t_f, t_c = 70e9, 0.33, 0.5e-3, 25.4e-3
+    face = clt.Ply(0.0, t_f, e, e, e / (2 * (1 + nu)), nu)
+    plies = [face, clt.Ply(0.0, t_f, e, e, e / (2 * (1 + nu)), nu, gap_below=t_c)]
+    A, B, D = clt.abd(plies)
+    core = sw.resolve_core("Al-3003-5.2-1/4")
+    faces = (sw.make_face("bottom", plies[:1], 0), sw.make_face("top", plies[1:], 1))
+    # the handbook spans the beam in the core's W direction: ribbon along y
+    geom = sw.Geometry(core, t_c, "y", faces, sw.WRINKLING_FACTOR["honeycomb"],
+                       sw.DIMPLING_FACTOR)
+    solid = sw.Geometry(sw.Core("same core, solid-core formula", "foam", core.ec, core.gl,
+                                core.gw), t_c, "y", faces, 0.5, sw.DIMPLING_FACTOR)
+    width, span = 0.5, 2.0
+    d_beam = 1.0 / np.linalg.inv(D)[0, 0]            # bending stiffness per unit width
+    s_x = geom.shear_stiffness[0]
+
+    def face_stress(n=(0.0, 0.0, 0.0), m=(0.0, 0.0, 0.0)):
+        eps0, kappa = clt.midplane_response(A, B, D, np.array(n), np.array(m))
+        states = clt.ply_states(plies, eps0, kappa)
+        return max(abs(sw.face_resultant(f, states, plies)[0]) / f.thickness for f in faces)
+
+    load = 1500.0                                     # N at mid-span
+    moment = load * span / 4.0 / width                # N·m per m
+    shear_force = load / 2.0 / width                  # N per m
+    tau = abs(sw.core_shear_factor(geom, shear_force, 0.0)[1]["tau_xz_mpa"])
+    rows = [
+        Row("bending stiffness of the 0.5 m wide beam", 5869.6, d_beam * width, "N·m²", 0.1),
+        Row("shear stiffness of the beam", 2849e3, s_x * width, "N", 2.5,
+            note="the handbook uses G h b; PlyGate uses G h² b / t_c (NASA CR-1457), "
+                 "2% higher here"),
+        Row("facing stress, 1500 N at mid-span", 115.8, face_stress(m=(moment, 0, 0)) / 1e6,
+            "MPa", 0.2),
+        Row("core shear stress, 1500 N at mid-span", 0.06, tau, "MPa", 5.0,
+            note="the handbook prints one significant figure"),
+        Row("facing stress, end load 20 kN/m", 20.0, face_stress(n=(-20e3, 0, 0)) / 1e6,
+            "MPa", 0.1),
+        Row("buckling load of the 2 m panel as a wide column", 14413.0,
+            bk.wide_column_load(d_beam, s_x, span) * width, "N", 0.2),
+        Row("shear crimping load", 2.79e6, s_x * width, "N", 5.0,
+            note="the handbook uses t_c G b; PlyGate uses h² G b / t_c (NASA CR-1457), "
+                 "4% higher here"),
+        Row("face wrinkling stress by the solid-core formula", 1244.0,
+            solid.wrinkling_stress(faces[0], 0.0) / 1e6, "MPa", 0.2,
+            note="0.5 (E_f E_c G_c)^(1/3), which the handbook applies to honeycomb"),
+        Row("face wrinkling stress by PlyGate's honeycomb default", 1244.0,
+            geom.wrinkling_stress(faces[0], 0.0) / 1e6, "MPa", None, kind="info",
+            note="0.33 E_f sqrt(E_c t_f / (E_f t_c)), the NASA CR-1457 lower bound for "
+                 "honeycomb: far below the handbook's figure"),
+        Row("intracell buckling stress", 854.0, geom.dimpling_stress(faces[0], 0.0) / 1e6,
+            "MPa", None, kind="info",
+            note="the handbook uses 2 E_f (t_f/s)² with s = 6.4 mm; PlyGate uses the "
+                 "NASA form with 1/(1 - ν²) and s = 6.35 mm, 14% higher"),
+    ]
+    return Benchmark(
+        "sandwich-hexcel-example", "Sandwich panel: the Hexcel handbook worked example",
+        "published",
+        "Hexcel Composites, HexWeb Honeycomb Sandwich Design Technology (AGU 075b, 2000), "
+        "worked example, pp. 12-19",
+        "https://hexcel.com/wp-content/uploads/2026/01/Honeycomb_Sandwich_Design_Technology.pdf",
+        "Aluminium faces 0.5 mm (E = 70 GPa, ν = 0.33) on 25.4 mm of 5.2-1/4-3003 "
+        "aluminium honeycomb, spanning 2 m in the core's W direction, 0.5 m wide: a "
+        "centre load of 1500 N, and an end load of 20 kN/m.",
+        rows,
+        "The stiffness, stress and column-buckling figures follow from the same "
+        "mechanics. For face wrinkling and intracell buckling PlyGate follows the NASA "
+        "sandwich design manual (CR-1457) and gives different numbers from the "
+        "handbook; both are shown so the difference is visible. Which wrinkling "
+        "coefficient to design to is a decision for your stress group.")
+
+
 def bending_thickness_limit():
     mat = dict(e1=25.0, e2=1.0, g12=0.5, nu12=0.25)
     plies = _lam([0, 90, 90, 0], 0.25, **mat)
@@ -889,5 +992,5 @@ ALL = [kaw_abd, kaw_response, kaw_failure, nafems_strength, navier_bending, ansy
        nafems_strip, buckling_crossply, buckling_angleply, buckling_shear,
        thermal_nettles, thermal_tsai_hahn, thermal_cross_ply,
        nemeth_analysis, nemeth_tests, garber_moduli, ncamp_moduli, ncamp_environment,
-       strength_onset,
+       strength_onset, buckling_shear_deformable, sandwich_hexcel,
        buckling_thickness_limit, bending_thickness_limit]

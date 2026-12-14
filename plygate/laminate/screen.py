@@ -29,6 +29,7 @@ deterministic, and it is checked against published reference solutions
 (`plygate validate`).  It is still a pre-screen: see NOT_COVERED.
 """
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -37,12 +38,15 @@ from ..common import (ConfigError, EXIT_CODES, FAIL, MARGINAL, OUT_OF_ENVELOPE,
                       PASS, base_report, check_keys, load_yaml, number)
 from . import buckling as buck
 from . import clt, failure, loads as loads_mod, rules as rules_mod
+from . import sandwich as sw
 from .layup import describe, normalize_angle, parse_layup
 from .materials import Material, resolve
 
 _TOP = {"name", "kind", "material", "material_file", "layup", "plies",
         "ply_thickness_mm", "panel", "loads", "loads_file", "condition", "thermal",
-        "criteria", "rules", "notes", "known_outcome"}
+        "sandwich", "criteria", "rules", "notes", "known_outcome"}
+_SANDWICH = {"core", "core_file", "core_thickness_mm", "ribbon_direction", "top_face",
+             "wrinkling_factor", "dimpling_factor"}
 _PANEL = {"a_mm", "b_mm", "edges"}
 _LOAD = {"name", "type", "nx", "ny", "nxy", "mx", "my", "mxy", "qx", "qy",
          "condition", "delta_t_c"}
@@ -77,6 +81,15 @@ NOT_COVERED = [
     "transverse shear and through-thickness stresses",
     "fatigue, creep and manufacturing defects",
     "progressive failure after the first ply fails",
+]
+SANDWICH_NOT_COVERED = [
+    "sandwich: core crushing and face denting under local loads, flatwise tension "
+    "and the face-to-core bond, inserts, ramps and edge closeouts",
+    "sandwich: core properties at temperature and after moisture uptake (one set of "
+    "core data is used for every condition), and the fall of honeycomb shear "
+    "strength with core thickness",
+    "sandwich: curved panels, where faces in bending load the core through the "
+    "thickness",
 ]
 
 
@@ -141,6 +154,11 @@ class ScreenSpec:
                      if item.get("thickness_mm") is not None else t_override)
                 self._add_ply(normalize_angle(number(item["angle"], f"{where}.angle")),
                               mat, t)
+        # ---- sandwich: the plies so far are the bottom face, outer ply first -----
+        self.sandwich = None
+        self.gaps = {}                # ply index -> empty space below it, m
+        if raw.get("sandwich") is not None:
+            self._add_sandwich(raw["sandwich"], default_mat, t_override, base_dir)
         if len(self.plies) > 400:
             raise ConfigError(f"layup: {len(self.plies)} plies is more than the "
                               f"400-ply limit")
@@ -159,6 +177,9 @@ class ScreenSpec:
             if self.edges not in buck.EDGES:
                 raise ConfigError(f"panel.edges: must be one of {', '.join(buck.EDGES)}; "
                                   f"got {self.edges!r}")
+            if self.sandwich is not None and self.edges != "simply_supported":
+                raise ConfigError("panel.edges: sandwich panel buckling is solved for "
+                                  "simply supported edges only")
 
         # ---- environment and temperature ----------------------------------------
         self.condition = (str(raw["condition"]) if raw.get("condition") is not None
@@ -274,6 +295,53 @@ class ScreenSpec:
                               f"(xt, xc, yt, yc, s12) are missing for "
                               f"{', '.join(missing)}")
 
+    def _add_sandwich(self, raw, default_mat, t_override, base_dir):
+        cfg = check_keys(raw, _SANDWICH, "sandwich")
+        for key in ("core", "core_thickness_mm"):
+            if cfg.get(key) is None:
+                raise ConfigError(f"sandwich: missing '{key}'")
+        core_file = cfg.get("core_file")
+        if core_file is not None:
+            core_file = Path(core_file)
+            if not core_file.is_absolute() and base_dir is not None:
+                core_file = Path(base_dir) / core_file
+        core = sw.resolve_core(cfg["core"], core_file)
+        t_core = number(cfg["core_thickness_mm"], "sandwich.core_thickness_mm",
+                        minimum=0, exclusive_min=True, maximum=500) * 1e-3
+        ribbon = str(cfg.get("ribbon_direction", "x")).lower()
+        if ribbon not in ("x", "y"):
+            raise ConfigError(f"sandwich.ribbon_direction: must be 'x' or 'y'; got "
+                              f"{ribbon!r}")
+        bottom = list(self.ply_defs)
+        if cfg.get("top_face") is not None:
+            if default_mat is None:
+                raise ConfigError("sandwich.top_face: needs a top-level `material`")
+            # written like `layup`: outer ply first.  The stack runs bottom to top,
+            # so the top face goes in from the core outward.
+            for angle in reversed(parse_layup(cfg["top_face"])):
+                self._add_ply(angle, default_mat, t_override)
+        else:
+            for angle, mat, t in reversed(bottom):
+                self._add_ply(angle, mat, t)
+        n_bottom = len(bottom)
+        self.gaps[n_bottom] = t_core
+        self.plies[n_bottom] = replace(self.plies[n_bottom], gap_below=t_core)
+        factor = {}
+        for key, default in (("wrinkling_factor", sw.WRINKLING_FACTOR[core.kind]),
+                             ("dimpling_factor", sw.DIMPLING_FACTOR)):
+            factor[key] = (number(cfg[key], f"sandwich.{key}", minimum=0,
+                                  exclusive_min=True, maximum=5.0)
+                           if cfg.get(key) is not None else default)
+        self.sandwich = {"core": core, "core_thickness": t_core, "ribbon": ribbon,
+                         "n_bottom": n_bottom,
+                         "top_face": cfg.get("top_face") if isinstance(
+                             cfg.get("top_face"), str) else None,
+                         "mirrored": cfg.get("top_face") is None, **factor}
+
+    @property
+    def total_thickness(self):
+        return sum(p.thickness + p.gap_below for p in self.plies)
+
     def _add_ply(self, angle, mat: Material, thickness):
         t = thickness if thickness is not None else mat.ply_thickness
         if not t or t <= 0:
@@ -372,6 +440,16 @@ class ScreenSpec:
                       for lc in self.loads],
             "loads_file": self.loads_source,
             "condition": self.condition,
+            "sandwich": None if self.sandwich is None else {
+                "core": self.sandwich["core"].to_report(),
+                "core_thickness_mm": round(self.sandwich["core_thickness"] * 1e3, 6),
+                "ribbon_direction": self.sandwich["ribbon"],
+                "bottom_face_plies": self.sandwich["n_bottom"],
+                "top_face_plies": len(self.plies) - self.sandwich["n_bottom"],
+                "top_face": "mirror of the bottom face" if self.sandwich["mirrored"]
+                            else self.sandwich["top_face"],
+                "wrinkling_factor": self.sandwich["wrinkling_factor"],
+                "dimpling_factor": self.sandwich["dimpling_factor"]},
             "thermal": ({"cure_temperature_c": self.cure_temperature,
                          "service_temperature_c": self.service_temperature,
                          "delta_t_c": self.thermal_delta}
@@ -407,7 +485,19 @@ class ConditionState:
         self.condition = condition
         self.mats = [mat.at(condition) for _, mat, _ in spec.ply_defs]
         self.plies = [_ply(angle, m, t) for (angle, _, t), m in zip(spec.ply_defs, self.mats)]
+        for index, gap in spec.gaps.items():
+            self.plies[index] = replace(self.plies[index], gap_below=gap)
         self.A, self.B, self.D = clt.abd(self.plies)
+        self.geometry = None
+        if spec.sandwich is not None:
+            n = spec.sandwich["n_bottom"]
+            self.geometry = sw.Geometry(
+                core=spec.sandwich["core"], core_thickness=spec.sandwich["core_thickness"],
+                ribbon=spec.sandwich["ribbon"],
+                faces=(sw.make_face("bottom", self.plies[:n], 0),
+                       sw.make_face("top", self.plies[n:], n)),
+                wrinkling_factor=spec.sandwich["wrinkling_factor"],
+                dimpling_factor=spec.sandwich["dimpling_factor"])
         self.strengths = [_strengths(m, spec.knockdown) if m.has_strengths else None
                           for m in self.mats]
         self.label = condition or next((m.condition for m in self.mats if m.condition), "")
@@ -433,10 +523,21 @@ class ConditionState:
             self._thermal = (eps0, kappa, clt.ply_states(self.plies, eps0, kappa, 1.0))
         return self._thermal
 
+    def thin_panel(self, D_eff, a, b):
+        """The same panel by thin-plate theory, to show what core shear costs."""
+        key = (a, b, "thin")
+        if key not in self._panels:
+            self._panels[key] = buck.Panel(D_eff, a, b)
+        return self._panels[key]
+
     def panel(self, D_eff, a, b, edges):
         key = (a, b, edges)
         if key not in self._panels:
-            self._panels[key] = buck.Panel(D_eff, a, b, edges=edges)
+            if self.geometry is not None:
+                self._panels[key] = buck.ShearPanel(D_eff, self.geometry.shear_stiffness,
+                                                    a, b)
+            else:
+                self._panels[key] = buck.Panel(D_eff, a, b, edges=edges)
         return self._panels[key]
 
 
@@ -471,6 +572,14 @@ def laminate_summary(spec: ScreenSpec, state: "ConditionState"):
     h = sum(p.thickness for p in spec.plies)
     ec = clt.engineering_constants(A, B, D, h)
     areal = sum(p.thickness * spec.materials[p.material].density for p in spec.plies)
+    if spec.sandwich is not None:
+        # membrane constants per unit of face thickness, bending ones per unit of
+        # the whole depth
+        flex = clt.engineering_constants(A, B, D, spec.total_thickness)
+        ec = {**ec, "Ex_flex": flex["Ex_flex"], "Ey_flex": flex["Ey_flex"]}
+        core = spec.sandwich["core"]
+        areal = (areal + core.density * spec.sandwich["core_thickness"]
+                 if areal > 0 and core.density else 0.0)
     out = {
         "ply_count": len(spec.plies),
         "thickness_mm": round(h * 1e3, 6),
@@ -490,6 +599,24 @@ def laminate_summary(spec: ScreenSpec, state: "ConditionState"):
     }
     if state.label:
         out["condition"] = state.label
+    if spec.sandwich is not None:
+        g = state.geometry
+        out["thickness_mm"] = round(spec.total_thickness * 1e3, 6)
+        n = spec.sandwich["n_bottom"]
+        angles = [f"{p.angle_deg:g}" for p in spec.plies]
+        out["stacking_sequence"] = (f"{'/'.join(angles[:n])} / core "
+                                    f"{g.core_thickness * 1e3:g} mm / {'/'.join(angles[n:])}")
+        out["sandwich"] = {
+            "core": g.core.name, "core_type": g.core.kind,
+            "core_thickness_mm": round(g.core_thickness * 1e3, 6),
+            "face_thickness_mm": {f.name: round(f.thickness * 1e3, 6) for f in g.faces},
+            "face_plies": {f.name: f.count for f in g.faces},
+            "distance_between_face_midsurfaces_mm": round(g.h * 1e3, 6),
+            "core_shear_stiffness_N_per_mm": {
+                "x": round(g.shear_stiffness[0] / 1e3, 3),
+                "y": round(g.shear_stiffness[1] / 1e3, 3)},
+            "note": "membrane constants are per unit of face thickness; flexural "
+                    "constants and thickness are for the whole depth"}
     return out
 
 
@@ -697,7 +824,7 @@ def design_strain_check(spec: ScreenSpec):
     """Laminate strain cutoffs (notched and damage-tolerance design values).
 
     Returns None when no load case has a cutoff to check against."""
-    h = sum(p.thickness for p in spec.plies)
+    h = spec.total_thickness
     cases, statuses, entries, sources = [], [], [], set()
     for lc in spec.loads:
         state = spec.state(lc["condition"])
@@ -747,12 +874,17 @@ def design_strain_check(spec: ScreenSpec):
 def buckling_check(spec: ScreenSpec, symmetric):
     """Returns (check dict, reasons, envelope findings)."""
     a, b = spec.panel
-    h = sum(p.thickness for p in spec.plies)
+    h = spec.total_thickness
     span_thickness = min(a, b) / h
     findings, entries = [], []
     check = {"span_to_thickness": round(span_thickness, 2),
              "edges": spec.edges, "edges_description": buck.EDGE_LABELS[spec.edges],
              "method": "Rayleigh-Ritz, classical plate theory"}
+    if spec.sandwich is not None:
+        check["method"] = ("Rayleigh-Ritz with the transverse shear flexibility of "
+                           "the core (first-order shear deformation)")
+        # the thin-plate thickness limits below do not apply: shear is in the model
+        span_thickness = math.inf
     if spec.edges != "simply_supported":
         findings.append({
             "severity": "info", "check": "buckling_edges",
@@ -822,6 +954,10 @@ def buckling_check(spec: ScreenSpec, symmetric):
             statuses.append(status)
             entry.update(status=status, load_factor=_finite(lam),
                          margin_of_safety=_finite(ms))
+            if spec.sandwich is not None:
+                thin = state.thin_panel(bending(state), a, b).factor(nx, ny, nxy)
+                if math.isfinite(thin):
+                    entry["load_factor_without_core_shear"] = _finite(thin)
             if np.any(lc["M"] != 0):
                 entry["note"] = "applied moments are ignored by the buckling check"
             if status != "pass":
@@ -835,6 +971,148 @@ def buckling_check(spec: ScreenSpec, symmetric):
     check.update(status=_worst_status(statuses), load_case_count=len(cases),
                  governing=_governing(cases), load_cases=cases)
     return check, _limit_reasons(entries, "buckling"), findings
+
+
+SANDWICH_MODES = ("wrinkling", "dimpling", "crimping", "core_shear")
+_MODE_TEXT = {"wrinkling": "face wrinkling", "dimpling": "intracell buckling (dimpling)",
+              "crimping": "shear crimping", "core_shear": "core shear"}
+
+
+def sandwich_check(spec: ScreenSpec):
+    """Face wrinkling, intracell buckling, shear crimping and core shear for
+    every load case.  Returns (check dict, reasons, envelope findings).
+
+    The instabilities are checked against the buckling factor of safety and
+    core shear against the strength one.  Only the applied load is used: thermal
+    residual stress is left out."""
+    cases, statuses, entries, findings = [], [], [], []
+    any_shear = any(np.any(lc["Q"] != 0) for lc in spec.loads)
+    core = spec.sandwich["core"]
+    for lc in spec.loads:
+        state = spec.state(lc["condition"])
+        geom = state.geometry
+        fos_stab = spec.buckling_fos if lc["type"] == "limit" else 1.0
+        fos_str = spec.fos if lc["type"] == "limit" else 1.0
+        eps0, kappa = clt.midplane_response(state.A, state.B, state.D, lc["N"], lc["M"])
+        states = clt.ply_states(state.plies, eps0, kappa)
+        entry = {"name": lc["name"], "type": lc["type"]}
+        if lc["condition"]:
+            entry["condition"] = lc["condition"]
+        modes = {}
+        # faces
+        per_face = [sw.face_stability(geom, f, sw.face_resultant(f, states, state.plies))
+                    for f in geom.faces]
+        for mode, key, allow_key in (("wrinkling", "wrinkling_factor", "wrinkling_stress_mpa"),
+                                     ("dimpling", "dimpling_factor", "dimpling_stress_mpa")):
+            worst = min(per_face, key=lambda r: r[key])
+            if math.isinf(worst[key]):
+                note = ("no face is in compression" if all(r["compression_mpa"] == 0
+                                                           for r in per_face)
+                        else "does not apply to this core")
+                modes[mode] = {"status": "pass", "margin_of_safety": None, "note": note}
+                continue
+            ms = worst[key] / fos_stab - 1.0
+            modes[mode] = {
+                "status": _margin_status(ms, spec.marginal_margin),
+                "margin_of_safety": _finite(ms), "load_factor": _finite(worst[key]),
+                "factor_of_safety": fos_stab, "face": worst["face"],
+                "compression_mpa": worst["compression_mpa"],
+                "direction_deg": worst["direction_deg"],
+                "allowable_mpa": worst.get(allow_key)}
+        # crimping
+        lam = buck.crimping_factor(geom.shear_stiffness, *(float(v) for v in lc["N"]))
+        if math.isinf(lam):
+            modes["crimping"] = {"status": "pass", "margin_of_safety": None,
+                                 "note": "no compressive or shear in-plane load"}
+        else:
+            ms = lam / fos_stab - 1.0
+            modes["crimping"] = {"status": _margin_status(ms, spec.marginal_margin),
+                                 "margin_of_safety": _finite(ms),
+                                 "load_factor": _finite(lam), "factor_of_safety": fos_stab}
+        # core shear
+        qx, qy = (float(v) for v in lc["Q"])
+        if qx == 0.0 and qy == 0.0:
+            modes["core_shear"] = {"status": "not_evaluated", "margin_of_safety": None,
+                                   "note": "no transverse shear (qx, qy) in this load case"}
+        else:
+            lam, stress = sw.core_shear_factor(geom, qx, qy)
+            if lam is None:
+                modes["core_shear"] = {"status": "not_evaluated", "margin_of_safety": None,
+                                       "note": "the core has no shear strengths", **stress}
+            else:
+                ms = lam / fos_str - 1.0
+                modes["core_shear"] = {"status": _margin_status(ms, spec.marginal_margin),
+                                       "margin_of_safety": _finite(ms),
+                                       "load_factor": _finite(lam),
+                                       "factor_of_safety": fos_str, **stress}
+        rated = {m: v for m, v in modes.items() if v["margin_of_safety"] is not None}
+        entry["modes"] = modes
+        if rated:
+            mode = min(rated, key=lambda m: rated[m]["margin_of_safety"])
+            ms = rated[mode]["margin_of_safety"]
+            status = rated[mode]["status"]
+            entry.update(status=status, margin_of_safety=ms, critical_mode=mode)
+            if status != "pass":
+                tag = f" [{lc['condition']}]" if lc["condition"] else ""
+                r = rated[mode]
+                if mode in ("wrinkling", "dimpling"):
+                    detail = (f"the {r['face']} face carries {r['compression_mpa']:.0f} MPa "
+                              f"of compression at {r['direction_deg']:g}° against an "
+                              f"allowable of {r['allowable_mpa']:.0f} MPa")
+                elif mode == "crimping":
+                    detail = (f"the in-plane load is {1 / r['load_factor']:.2f} of the "
+                              f"core's shear stiffness")
+                else:
+                    detail = (f"core shear stress is {abs(r['tau_xz_mpa']):.2f} MPa (xz) "
+                              f"and {abs(r['tau_yz_mpa']):.2f} MPa (yz)")
+                entries.append((ms, (
+                    f"sandwich: load case '{lc['name']}'{tag} "
+                    f"{'fails' if status == 'fail' else 'has a thin margin in'} "
+                    f"{_MODE_TEXT[mode]}: {detail}; it is reached at "
+                    f"{r['load_factor']:.2f}x the applied load against a factor of "
+                    f"{r['factor_of_safety']:g} (margin of safety {ms:+.2f})")))
+        else:
+            entry.update(status="pass", margin_of_safety=None, critical_mode=None)
+        statuses.append(entry["status"])
+        cases.append(entry)
+
+    kind = core.kind
+    findings.append({
+        "severity": "info", "check": "sandwich_method",
+        "message": f"face wrinkling uses the lower-bound coefficient "
+                   f"{spec.sandwich['wrinkling_factor']:g} for a {kind} core "
+                   f"(NASA CR-1457), with the face's own bending stiffness in the "
+                   f"direction of its principal compression. Wrinkling strength "
+                   f"depends on face waviness and on the bond, so the coefficient is "
+                   f"a setting for your stress group, and the core data in the "
+                   f"built-in library are typical values, not design values"})
+    if kind == "honeycomb" and not core.cell_size:
+        findings.append({"severity": "info", "check": "sandwich_dimpling",
+                         "message": "the core has no cell_size_mm, so intracell "
+                                    "buckling was not checked"})
+    if not any_shear:
+        findings.append({"severity": "info", "check": "sandwich_core_shear",
+                         "message": "no load case gives transverse shear (qx, qy), so "
+                                    "core shear was not checked. Panels under pressure "
+                                    "or lateral load need it"})
+    elif not (core.fsl and core.fsw):
+        findings.append({"severity": "marginal", "check": "sandwich_core_shear",
+                         "message": "transverse shear loads are given but the core has "
+                                    "no shear strengths (fsl_mpa, fsw_mpa), so core "
+                                    "shear was not checked"})
+    if any(lc["delta_t"] for lc in spec.loads):
+        findings.append({"severity": "info", "check": "sandwich_thermal",
+                         "message": "the sandwich stability checks use the applied "
+                                    "load only: thermal residual stress in the faces is "
+                                    "not added to them, and the core is taken as not "
+                                    "expanding"})
+    check = {"status": _worst_status(statuses), "load_case_count": len(cases),
+             "governing": _governing(cases), "methods": sw.METHODS,
+             "load_cases": cases}
+    g = check["governing"]
+    if g is not None:
+        g["mode"] = next(c["critical_mode"] for c in cases if c["name"] == g["name"])
+    return check, _limit_reasons(entries, "sandwich"), findings
 
 
 def evaluate(spec: ScreenSpec, config_path=None):
@@ -972,6 +1250,18 @@ def evaluate(spec: ScreenSpec, config_path=None):
                                         "no `panel` dimensions were given, so "
                                         "buckling was not checked"})
 
+    # ---- sandwich ---------------------------------------------------------------
+    if spec.sandwich is not None and spec.loads:
+        checks["sandwich"], rs, fs = sandwich_check(spec)
+        statuses.append(checks["sandwich"]["status"])
+        reasons += rs
+        findings += fs
+    elif spec.loads and any(np.any(lc["Q"] != 0) for lc in spec.loads):
+        findings.append({"severity": "info", "check": "transverse_shear",
+                         "message": "transverse shear loads (qx, qy) are given, but a "
+                                    "solid laminate screen does not check interlaminar "
+                                    "shear: they were not used"})
+
     for f in findings:
         if f["severity"] == "marginal":
             statuses.append("marginal")
@@ -980,7 +1270,8 @@ def evaluate(spec: ScreenSpec, config_path=None):
     env_status = "marginal" if any(f["severity"] == "marginal" for f in findings) else "ok"
     report["envelope"] = {"status": env_status, "findings": findings}
     report["checks"] = checks
-    report["not_covered"] = NOT_COVERED
+    report["not_covered"] = NOT_COVERED + (SANDWICH_NOT_COVERED
+                                           if spec.sandwich is not None else [])
     if "fail" in statuses:
         verdict = FAIL
     elif "marginal" in statuses:
@@ -995,6 +1286,11 @@ def evaluate(spec: ScreenSpec, config_path=None):
                 done.append("design strain cutoffs")
             if checks.get("buckling", {}).get("status") == "pass":
                 done.append("panel buckling")
+            if "sandwich" in checks:
+                done.append("sandwich face wrinkling, intracell buckling, shear "
+                            "crimping" + (" and core shear" if any(
+                                c["modes"]["core_shear"]["margin_of_safety"] is not None
+                                for c in checks["sandwich"]["load_cases"]) else ""))
             if any(lc["delta_t"] for lc in spec.loads):
                 done.append("with thermal residual stress")
         reasons = ["all checks passed: " + ", ".join(done)]

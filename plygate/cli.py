@@ -195,6 +195,22 @@ def cmd_f06_loads(args):
     return 0
 
 
+def cmd_cores(args):
+    from .laminate.sandwich import resolve_core, unique_cores
+    if args.name:
+        for k, v in resolve_core(args.name, args.file).to_report().items():
+            print(f"{k:18s} {v}")
+        return 0
+    print("Built-in sandwich core library (typical values from a maker's handbook — "
+          "NOT design values):\n")
+    for c in unique_cores(args.file):
+        print(f"  {c.name:18s} Ec {c.ec / 1e6:6.0f} MPa  G {c.gl / 1e6:5.0f}/{c.gw / 1e6:<5.0f} MPa "
+              f"(L/W)  shear strength {c.fsl / 1e6:.2f}/{c.fsw / 1e6:.2f} MPa  "
+              f"{c.description}")
+    print("\nplygate cores <name>   shows one in full, with its source.")
+    return 0
+
+
 def cmd_materials(args):
     from .laminate.materials import resolve, unique_materials
     if args.name:
@@ -280,6 +296,10 @@ def build_parser():
     m = sub.add_parser("materials", help="list the built-in material library")
     m.add_argument("name", nargs="?", help="show one material in full")
     m.add_argument("--file", type=Path, default=None, help="use another library file")
+
+    c = sub.add_parser("cores", help="list the built-in sandwich core library")
+    c.add_argument("name", nargs="?", help="show one core in full")
+    c.add_argument("--file", type=Path, default=None, help="use another library file")
     return parser
 
 
@@ -319,6 +339,8 @@ def main(argv=None):
             return cmd_validate(args)
         if args.command == "materials":
             return cmd_materials(args)
+        if args.command == "cores":
+            return cmd_cores(args)
         if args.command == "f06-loads":
             return cmd_f06_loads(args)
     except ConfigError as err:

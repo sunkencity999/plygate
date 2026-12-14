@@ -254,13 +254,15 @@ class Geometry:
                 * (face.thickness / self.core.cell_size) ** 2)
 
 
-def face_resultant(face: Face, states):
-    """Running load carried by one face, N/m (3,), from the ply stresses."""
+def face_resultant(face: Face, states, plies):
+    """Running load carried by one face, N/m (3,), from the ply stresses (the
+    stress is linear through a ply, so the mean of its bottom and top values
+    times the thickness is exact)."""
     total = np.zeros(3)
     for st in states:
         k = st["ply"] - 1
         if face.first <= k < face.first + face.count:
-            total += 0.5 * st["stress_xy"] * st["_thickness"]
+            total += 0.5 * st["stress_xy"] * plies[k].thickness
     return total
 
 
@@ -295,6 +297,9 @@ def face_stability(geom: Geometry, face: Face, n_face):
     in compression."""
     sx, sy, txy = (float(v) / face.thickness for v in n_face)
     (p_major, th_major), (p_minor, th_minor) = principal(sx, sy, txy)
+    noise = 1e-9 * max(abs(sx), abs(sy), abs(txy))     # round-off is not compression
+    p_minor = 0.0 if abs(p_minor) <= noise else p_minor
+    p_major = 0.0 if abs(p_major) <= noise else p_major
     out = {"face": face.name, "mean_stress_mpa": [round(v / 1e6, 3) for v in (sx, sy, txy)],
            "compression_mpa": round(max(-p_minor, 0.0) / 1e6, 3),
            "direction_deg": round(((th_minor + 90.0) % 180.0) - 90.0, 1) + 0.0}

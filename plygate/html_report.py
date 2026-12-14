@@ -94,6 +94,13 @@ def _screen_sections(r):
         out.append("<h2>Laminate</h2><div class='card'><dl class='kv'>"
                    f"<dt>Stacking sequence</dt><dd class='mono'>[{esc(lam['stacking_sequence'])}]</dd>"
                    f"<dt>Plies / thickness</dt><dd>{lam['ply_count']} plies, {lam['thickness_mm']:g} mm</dd>"
+                   + (f"<dt>Sandwich</dt><dd>{esc(lam['sandwich']['core'])} "
+                      f"{esc(lam['sandwich']['core_type'])} core, "
+                      f"{lam['sandwich']['core_thickness_mm']:g} mm; faces "
+                      f"{lam['sandwich']['face_thickness_mm']['bottom']:g} mm (bottom) and "
+                      f"{lam['sandwich']['face_thickness_mm']['top']:g} mm (top); the "
+                      f"moduli below are for the faces alone</dd>"
+                      if lam.get("sandwich") else "") +
                    f"<dt>Share by direction</dt><dd>{esc(shares)}</dd>"
                    f"<dt>Effective moduli</dt><dd>Ex {ec['Ex_gpa']:g} GPa · Ey {ec['Ey_gpa']:g} GPa · "
                    f"Gxy {ec['Gxy_gpa']:g} GPa · νxy {ec['nuxy']:g}</dd>"
@@ -172,15 +179,48 @@ def _screen_sections(r):
                  f"<span class='num'>{_fmt(c.get('load_factor'))}</span>",
                  f"<span class='num'>{_fmt(c.get('margin_of_safety'))}</span>",
                  esc(c.get("note", ""))) for c in _shown(bk["load_cases"])]
+        shear = any("load_factor_without_core_shear" in c for c in bk["load_cases"])
+        headers = ["Load case", "Result", "Buckling load factor", "Margin of safety", "Note"]
+        if shear:
+            rows = [row[:3] + (f"<span class='num'>"
+                               f"{_fmt(c.get('load_factor_without_core_shear'))}</span>",)
+                    + row[3:] for row, c in zip(rows, _shown(bk["load_cases"]))]
+            headers.insert(3, "Factor if the core did not shear")
         out.append(f"<h2>Panel buckling</h2><p class='note'>"
                    f"{esc(bk.get('edges_description', 'simply supported'))}; "
-                   f"span/thickness {bk['span_to_thickness']:g}.</p>"
-                   + _table(["Load case", "Result", "Buckling load factor",
-                             "Margin of safety", "Note"], rows)
-                   + _more(bk["load_cases"]))
+                   f"span/thickness {bk['span_to_thickness']:g}. "
+                   f"{esc(bk.get('method', ''))}.</p>"
+                   + _table(headers, rows) + _more(bk["load_cases"]))
     elif bk and bk.get("note"):
         out.append(f"<h2>Panel buckling</h2><div class='card'>{_chip('not_evaluated')} "
                    f"{esc(bk['note'])}</div>")
+    sand = checks.get("sandwich")
+    if sand and sand.get("load_cases"):
+        def cell(mode):
+            if mode.get("margin_of_safety") is None:
+                return f"<span class='note'>{esc(mode.get('note', '—'))}</span>"
+            return (f"{_chip(mode['status'])} <span class='num'>"
+                    f"{_fmt(mode['margin_of_safety'])}</span>")
+        rows = []
+        for c in _shown(sand["load_cases"]):
+            m = c["modes"]
+            w = m["wrinkling"]
+            where = (f"{esc(w['face'])} face, {w['compression_mpa']:.0f} MPa at "
+                     f"{w['direction_deg']:g}°, allowable {w['allowable_mpa']:.0f} MPa"
+                     if w.get("face") else "")
+            rows.append((_case_name(c), _chip(c["status"]), cell(m["wrinkling"]),
+                         cell(m["dimpling"]), cell(m["crimping"]), cell(m["core_shear"]),
+                         where))
+        methods = "".join(f"<li>{esc(v)}</li>" for v in (sand.get("methods") or {}).values())
+        out.append("<h2>Sandwich: faces and core</h2><p class='note'>Margins of safety "
+                   "by failure mode. Face strength is in the first-ply failure table "
+                   "above, and panel buckling above includes the core's shear "
+                   "flexibility.</p>"
+                   + _table(["Load case", "Result", "Face wrinkling", "Intracell buckling",
+                             "Shear crimping", "Core shear", "Wrinkling detail"], rows)
+                   + _more(sand["load_cases"])
+                   + f"<details><summary>Formulas and sources</summary>"
+                     f"<ul class='reasons'>{methods}</ul></details>")
     if r.get("not_covered"):
         items = "".join(f"<li>{esc(x)}</li>" for x in r["not_covered"])
         out.append(f"<h2>Not covered by this screen</h2><div class='card'>"
