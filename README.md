@@ -78,8 +78,20 @@ cd plygate
 source .venv/bin/activate
 ```
 
-`install.sh` proves the install by running the published benchmarks, one
-design screen and one small drape solve. On Windows, or by hand:
+On Windows, in PowerShell:
+
+```powershell
+git clone https://github.com/sunkencity999/plygate
+cd plygate
+powershell -ExecutionPolicy Bypass -File install.ps1
+.venv\Scripts\Activate.ps1
+```
+
+Both installers prove the install by running the published benchmarks, one
+design screen and one small drape solve. The default torch wheel on Windows is
+CPU-only; `install.ps1 -TorchIndex <url>` installs from the CUDA index that
+[pytorch.org](https://pytorch.org/get-started/locally/) gives for your GPU. By
+hand, on any platform:
 
 ```bash
 python -m venv .venv
@@ -93,7 +105,7 @@ plygate validate --summary  # should end with VALIDATION: PASS
 | macOS, Apple silicon | Works, tested for v0.2 | Works on CPU. Measured for v0.2 on an M4 Max: about 130 s for the full PASS demos |
 | Linux + NVIDIA GPU | Works | Reference platform for v0.1 (about 10 s per demo on an RTX 5090). The v0.2 changes have not been re-run on GPU |
 | Linux, CPU only | Works | 17 minutes for the full demo on a 24-core x86 machine (v0.1 measurement) |
-| Windows | Works: the tests and the validation suite pass in CI on Windows Server | A small CPU solve passes in CI. The full examples have not been run on Windows; install with the `pip` steps above. WSL2 behaves like Linux |
+| Windows | Works: the tests and the validation suite pass in CI on Windows Server | Works on CPU. All eight examples were run on a Windows Server x64 CI machine after installing with `install.ps1`: every verdict matches the reference runs, and the two PASS demos agree with them to 0.0003 mm in worst interlayer gap (8 to 9 minutes each on that machine). It has no OpenGL, so it draws no before/after pictures, and the report is written without them. Not run on an NVIDIA GPU under Windows. WSL2 behaves like Linux |
 
 Version 0.1 crashed on import on macOS and native Windows because the vendored
 solver imports `triton`, which only exists for Linux with CUDA. Version 0.2
