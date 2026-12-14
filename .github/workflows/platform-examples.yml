@@ -1,0 +1,48 @@
+name: platform examples
+
+# Runs the installer and all eight shipped examples on one platform and compares
+# them with the committed runs. Started by hand (Actions tab, or
+# `gh workflow run platform-examples.yml`): the full set takes far longer than
+# the tests, so it does not run on every push.
+on:
+  workflow_dispatch:
+    inputs:
+      os:
+        description: Runner image
+        type: choice
+        default: windows-latest
+        options: [windows-latest, ubuntu-latest, macos-latest]
+
+jobs:
+  examples:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install with install.ps1 (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./install.ps1
+      - name: Install with install.sh
+        if: runner.os != 'Windows'
+        run: ./install.sh --cpu
+      - name: Run every example and compare with the committed runs
+        shell: bash
+        run: |
+          if [[ -f .venv/Scripts/activate ]]; then source .venv/Scripts/activate; else source .venv/bin/activate; fi
+          cp -r examples baseline
+          bash scripts/run_demos.sh
+          python scripts/compare_examples.py baseline examples --markdown "$GITHUB_STEP_SUMMARY"
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: examples-${{ inputs.os }}
+          path: |
+            examples/*/screening_report.json
+            examples/*/report.html
+            examples/*/summary.json
+            examples/*/after.png
