@@ -282,8 +282,8 @@ def _screen_sections(r):
         crip = stiff.get("crippling") or {}
         if crip.get("walls"):
             detail += ("<p class='note'>Crippling strength of the stiffener: "
-                       f"{crip['fcc_mpa']:.0f} MPa. "
-                       + "; ".join(f"{esc(w['wall'])}: width/thickness {w['b_over_t']:g}, "
+                       f"{crip['fcc_mpa']:.0f} MPa. By wall: "
+                       + "; ".join(f"{esc(w['wall'])}, width/thickness {w['b_over_t']:g}, "
                                    f"Fcc/Fcu {w['fcc_over_fcu']:.2f} of "
                                    f"{w['fcu_mpa']:.0f} MPa" for w in crip["walls"])
                        + ".</p>")
