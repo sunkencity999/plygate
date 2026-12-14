@@ -1,0 +1,46 @@
+# Design screen example 6 of 6: what temperature does to a laminate.
+#
+# A four-ply unsymmetric patch, cured at 177 °C and used at room temperature.
+# With thermal expansion coefficients on the material and a `thermal:` section,
+# the screen adds the residual stress of cooling to every load case and
+# estimates how far an unsymmetric stack curves.
+#
+#     plygate screen configs/screen/patch-thermal-warp.yaml --out results/
+#
+# The material is defined here because the built-in library entries for current
+# aerospace systems carry no expansion coefficients (their public reports give
+# none).  These are the textbook T300/5208 values with the expansion
+# coefficients used in the cross-ply benchmark of `plygate validate`: an
+# illustration, not data for any real lot.
+#
+# Expected verdict: FAIL.  Cooling alone uses about two thirds of the transverse
+# strength of the 90-degree plies, so a small load is enough to start matrix
+# cracking by this (deliberately severe) linear estimate, and the stack breaks
+# the 10% rule.  The report also says how far the patch curves.
+name: patch-thermal-warp
+material:
+  name: T300/5208 with thermal expansion (textbook values)
+  e1_gpa: 181.0
+  e2_gpa: 10.3
+  g12_gpa: 7.17
+  nu12: 0.28
+  xt_mpa: 1500
+  xc_mpa: 1500
+  yt_mpa: 40
+  yc_mpa: 246
+  s12_mpa: 68
+  ply_thickness_mm: 0.125
+  alpha1_per_c: 0.02e-6
+  alpha2_per_c: 22.5e-6
+layup: "[0/0/90/90]"
+panel:
+  a_mm: 300
+  b_mm: 150
+thermal:
+  cure_temperature_c: 177      # taken as the stress-free temperature
+  service_temperature_c: 21
+loads:
+  - name: handling
+    nx: 20                     # N/mm
+rules:
+  symmetric: info              # the point of this example

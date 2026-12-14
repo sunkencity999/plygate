@@ -128,6 +128,57 @@ def buckling_factor(D, a, b, nx=0.0, ny=0.0, nxy=0.0, terms=None,
     return 1.0 / mu_max
 
 
+class Panel:
+    """One panel and bending stiffness, solved for many load cases.
+
+    The series integrals and the factorisation of the bending matrix do not
+    depend on the load, so they are computed once."""
+
+    def __init__(self, D, a, b, terms=None, edges="simply_supported"):
+        if edges not in EDGES:
+            raise ValueError(f"unknown edges '{edges}'; expected one of {', '.join(EDGES)}")
+        kind_x, kind_y = EDGES[edges]
+        mx, my = terms or default_terms(a, b)
+        X = _one_d(kind_x, mx, a)
+        Y = _one_d(kind_y, my, b)
+        kron = np.kron
+        d11, d12, d16 = D[0, 0], D[0, 1], D[0, 2]
+        d22, d26, d66 = D[1, 1], D[1, 2], D[2, 2]
+        K = (d11 * kron(X[2][2], Y[0][0])
+             + d12 * (kron(X[2][0], Y[0][2]) + kron(X[0][2], Y[2][0]))
+             + d22 * kron(X[0][0], Y[2][2])
+             + 4.0 * d66 * kron(X[1][1], Y[1][1])
+             + 2.0 * d16 * (kron(X[2][1], Y[0][1]) + kron(X[1][2], Y[1][0]))
+             + 2.0 * d26 * (kron(X[0][1], Y[2][1]) + kron(X[1][0], Y[1][2])))
+        self._L = cholesky(0.5 * (K + K.T), lower=True)
+        self._gx = kron(X[1][1], Y[0][0])
+        self._gy = kron(X[0][0], Y[1][1])
+        gxy = kron(X[1][0], Y[0][1]) + kron(X[0][1], Y[1][0])
+        self._gxy = gxy
+        self._cache = {}
+
+    def factor(self, nx=0.0, ny=0.0, nxy=0.0):
+        """Smallest positive load factor on (Nx, Ny, Nxy); math.inf if none."""
+        key = (float(nx), float(ny), float(nxy))
+        if key not in self._cache:
+            self._cache[key] = self._solve(*key)
+        return self._cache[key]
+
+    def _solve(self, nx, ny, nxy):
+        if nx == 0.0 and ny == 0.0 and nxy == 0.0:
+            return math.inf
+        G = nx * self._gx + ny * self._gy + nxy * self._gxy
+        G = 0.5 * (G + G.T)
+        L = self._L
+        C = solve_triangular(L, solve_triangular(L, -G, lower=True).T, lower=True)
+        mu = eigh(0.5 * (C + C.T), eigvals_only=True)
+        mu_max = float(mu[-1])
+        scale = float(np.abs(mu).max())
+        if mu_max <= 1e-9 * max(scale, 1e-300):
+            return math.inf
+        return 1.0 / mu_max
+
+
 def orthotropic_closed_form(D, a, b, nx=0.0, ny=0.0, max_waves=40):
     """Exact λ for a specially orthotropic simply supported panel under
     Nx/Ny (compression negative).  Used as an independent cross-check."""

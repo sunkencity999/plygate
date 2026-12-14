@@ -1,0 +1,21 @@
+# Design screen example 5 of 5: load cases from a table, in three environments.
+#
+# The loads come from wing-skin-loads.csv, the kind of table a finite element
+# model exports: one row per panel and load case.  This config uses the rows
+# whose panel is its own name.  Each row names the environmental condition its
+# material data should come from.
+#
+#     plygate screen configs/screen/wing-skin-loads-table.yaml --out results/
+#
+# IM7/8552 in the built-in library has room-temperature (RTD), cold-dry (CTD)
+# and hot-wet (ETW) property sets: NCAMP MEAN values, not design allowables.
+name: wing-skin-loads-table
+material: IM7/8552
+layup: "[45/-45/0/90]2s"
+panel:
+  a_mm: 600
+  b_mm: 200
+loads_file: wing-skin-loads.csv   # relative to this file
+criteria:
+  failure: tsai_wu
+  factor_of_safety: 1.5

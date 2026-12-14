@@ -1,0 +1,15 @@
+# Loads table for the wing-skin example: one row per panel and load case, as a
+# finite element model would export them.  N/mm and N, tension positive, in the
+# laminate axes (x is the 0-degree direction).
+panel,load_case,type,condition,nx,ny,nxy,mx
+wing-skin-loads-table,LC101 pull-up 2.5 g,limit,RTD,-52,-4,14,
+wing-skin-loads-table,LC102 push-over -1 g,limit,RTD,38,2,-9,
+wing-skin-loads-table,LC103 gust up,limit,RTD,-44,-6,22,
+wing-skin-loads-table,LC104 roll,limit,RTD,-18,0,31,
+wing-skin-loads-table,LC201 pull-up 2.5 g hot wet,limit,ETW,-52,-4,14,
+wing-skin-loads-table,LC203 gust up hot wet,limit,ETW,-44,-6,22,
+wing-skin-loads-table,LC204 roll hot wet,limit,ETW,-18,0,31,
+wing-skin-loads-table,LC301 pull-up 2.5 g cold,limit,CTD,-52,-4,14,
+wing-skin-loads-table,LC901 crash landing,ultimate,RTD,-70,0,0,1.5
+outboard-skin,LC101 pull-up 2.5 g,limit,RTD,-31,-2,9,
+outboard-skin,LC201 pull-up 2.5 g hot wet,limit,ETW,-31,-2,9,

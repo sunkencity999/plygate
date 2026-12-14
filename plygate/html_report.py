@@ -104,14 +104,42 @@ def _screen_sections(r):
         rows = [(esc(x["id"].replace("_", " ")), _chip(x["status"]), esc(x["message"]))
                 for x in rules["rules"]]
         out.append("<h2>Layup design rules</h2>" + _table(["Rule", "Result", "Finding"], rows))
+    src = (r.get("config") or {}).get("loads_file")
+    if src:
+        panel = f", panel {esc(src['panel'])}" if src.get("panel") else ""
+        out.append(f"<div class='card'><strong>Load cases from a table.</strong> "
+                   f"{src['rows_used']} of {src['rows_in_file']} rows of "
+                   f"<span class='mono'>{esc(src['file'])}</span>{panel}, in "
+                   f"{esc(src['units'])}. <span class='note'>sha256 "
+                   f"{esc(src['sha256'])}</span></div>")
+    thermal = (r.get("laminate") or {}).get("thermal")
+    if thermal:
+        cte = thermal["laminate_cte_per_c"]
+        text = (f"<p>Laminate thermal expansion: x {cte['x'] * 1e6:.2f}, "
+                f"y {cte['y'] * 1e6:.2f} microstrain per °C.</p>")
+        rows = []
+        for c in thermal.get("residual") or []:
+            crit = c.get("residual_critical") or {}
+            usage = c.get("residual_strength_usage")
+            rows.append((esc(c.get("condition") or ""), f"{c['delta_t_c']:+g} °C",
+                         "" if usage is None else f"{usage * 100:.0f}%",
+                         (f"ply {crit['ply']} ({crit['angle_deg']:g}°), {esc(crit['mode'])}"
+                          if crit else ""),
+                         _fmt(c.get("warp_estimate_mm")) if c.get("warp_estimate_mm") else ""))
+        if rows:
+            text += _table(["Condition", "Temperature change from stress-free",
+                            "First-ply strength used by residual stress", "Where",
+                            "Warp estimate, mm"], rows)
+        out.append("<h2>Temperature</h2>" + (f"<div class='card'>{text}</div>" if not rows
+                                              else text))
     st = checks.get("strength")
     if st and st.get("load_cases"):
         rows = []
-        for c in st["load_cases"]:
+        for c in _shown(st["load_cases"]):
             crit = c.get("critical") or {}
             where = (f"ply {crit['ply']} ({crit['angle_deg']:g}°, {crit['location']}), "
                      f"{esc(crit['mode'])}" if crit else esc(c.get("note", "")))
-            rows.append((esc(c["name"]), _chip(c["status"]),
+            rows.append((_case_name(c), _chip(c["status"]),
                          f"<span class='num'>{_fmt(c.get('strength_ratio'))}</span>",
                          f"<span class='num'>{_fmt(c.get('margin_of_safety'))}</span>",
                          f"<span class='num'>{_fmt(c.get('fiber_margin_of_safety'))}</span>",
@@ -119,6 +147,7 @@ def _screen_sections(r):
         out.append(f"<h2>First-ply failure ({esc(st['criterion'].replace('_', '-'))})</h2>"
                    + _table(["Load case", "Result", "Strength ratio", "Margin of safety",
                              "Fiber margin", "Critical ply"], rows)
+                   + _more(st["load_cases"])
                    + "<p class='note'>Margin of safety = strength ratio / factor of safety "
                      "− 1, at the first failure of any kind. Fiber margin is the same "
                      "for the first fiber-direction failure. A negative margin with a "
@@ -126,22 +155,29 @@ def _screen_sections(r):
                      "rupture.</p>")
     ds = checks.get("design_strain")
     if ds:
-        rows = [(esc(c["name"]), _chip(c["status"]), esc(c["governing"]),
+        rows = [(_case_name(c), _chip(c["status"]), esc(c["governing"]),
+                 f"<span class='num'>{_fmt(c.get('applied_microstrain', {}).get(c['governing']))}"
+                 f" / {_fmt(c.get('allowable_microstrain', {}).get(c['governing']))}</span>",
                  f"<span class='num'>{_fmt(c.get('margin_of_safety'))}</span>")
-                for c in ds["load_cases"]]
+                for c in _shown(ds["load_cases"])]
         out.append("<h2>Design strain cutoffs</h2>"
-                   + _table(["Load case", "Result", "Governing", "Margin of safety"], rows))
+                   + (f"<p class='note'>Cutoffs from the {esc(ds['source'])}.</p>"
+                      if ds.get("source") else "")
+                   + _table(["Load case", "Result", "Governing", "Applied / cutoff, microstrain",
+                             "Margin of safety"], rows)
+                   + _more(ds["load_cases"]))
     bk = checks.get("buckling")
     if bk and bk.get("load_cases"):
-        rows = [(esc(c["name"]), _chip(c["status"]),
+        rows = [(_case_name(c), _chip(c["status"]),
                  f"<span class='num'>{_fmt(c.get('load_factor'))}</span>",
                  f"<span class='num'>{_fmt(c.get('margin_of_safety'))}</span>",
-                 esc(c.get("note", ""))) for c in bk["load_cases"]]
+                 esc(c.get("note", ""))) for c in _shown(bk["load_cases"])]
         out.append(f"<h2>Panel buckling</h2><p class='note'>"
                    f"{esc(bk.get('edges_description', 'simply supported'))}; "
                    f"span/thickness {bk['span_to_thickness']:g}.</p>"
                    + _table(["Load case", "Result", "Buckling load factor",
-                             "Margin of safety", "Note"], rows))
+                             "Margin of safety", "Note"], rows)
+                   + _more(bk["load_cases"]))
     elif bk and bk.get("note"):
         out.append(f"<h2>Panel buckling</h2><div class='card'>{_chip('not_evaluated')} "
                    f"{esc(bk['note'])}</div>")
@@ -150,6 +186,31 @@ def _screen_sections(r):
         out.append(f"<h2>Not covered by this screen</h2><div class='card'>"
                    f"<ul class='reasons'>{items}</ul></div>")
     return out
+
+
+MAX_ROWS = 15      # load cases shown per table; the JSON report holds them all
+
+
+def _shown(cases):
+    """The load cases a table shows: all of them, or the lowest margins first."""
+    if len(cases) <= MAX_ROWS:
+        return cases
+    key = lambda c: (c.get("margin_of_safety") is None, c.get("margin_of_safety") or 0.0)
+    return sorted(cases, key=key)[:MAX_ROWS]
+
+
+def _more(cases):
+    if len(cases) <= MAX_ROWS:
+        return ""
+    return (f"<p class='note'>The {MAX_ROWS} lowest margins of {len(cases)} load cases "
+            f"are shown. All of them are in <code>screening_report.json</code>.</p>")
+
+
+def _case_name(c):
+    extra = [x for x in (c.get("condition"),
+                         f"ΔT {c['delta_t_c']:+g} °C" if c.get("delta_t_c") else None) if x]
+    return esc(c["name"]) + (f" <span class='note'>{esc(', '.join(extra))}</span>"
+                             if extra else "")
 
 
 def _drape_sections(r, out_dir):

@@ -18,19 +18,98 @@ materials:
 
   IM7/8552:
     aliases: [IM7-8552, IM7/8552-NCAMP]
-    description: "Hexcel IM7/8552 unidirectional tape, NCAMP qualification data, room temperature dry"
+    description: "Hexcel IM7/8552 unidirectional tape, NCAMP qualification data, mean values; room temperature dry, with cold-dry and hot-wet conditions"
+    condition: RTD
+    temperature_c: 21.1  # 70 F
     e1_gpa: 158.5        # E1t 22.99 Msi (normalized)
     e2_gpa: 8.96         # E2t 1.30 Msi
     g12_gpa: 4.69        # G12s 0.68 Msi
     nu12: 0.316
     ply_thickness_mm: 0.1829   # normalizing ply thickness 0.0072 in
+    density_kg_m3: 1580        # composite density 1.57 to 1.59 g/cc on the NCAMP summary sheets
     xt_mpa: 2501         # F1tu from longitudinal tension, 362.69 ksi (normalized mean)
     xc_mpa: 1716         # F1cu 248.94 ksi (normalized mean; derived from cross-ply UNC0 tests)
     yt_mpa: 64.1         # F2tu 9.29 ksi
     yc_mpa: 285.7        # F2cu 41.44 ksi
     s12_mpa: 91.1        # F12s at 5% strain, 13.22 ksi (the 0.2%-offset value is 7.76 ksi = 53.5 MPa)
-    basis: "RTD (70 F) MEAN values, normalized to 0.0072 in ply thickness. Not B-basis: the same report gives B-basis values for most properties."
-    source: "NCAMP NCP-RP-2009-028 Rev B (2019), Hexcel 8552 IM7 Unidirectional Prepreg statistical analysis report, Table 3-1 and Section 4 (approved for public release). https://www.wichita.edu/industry_and_defense/NIAR/Documents/NCP-RP-2009-028-Rev-B-HEXCEL-8552-IM7-Uni-SAR-4-16-2019.pdf"
+    # No thermal expansion coefficients: the NCAMP reports do not give any.  For a
+    # screen with temperature effects, define the material in your own library
+    # file with alpha1_per_c and alpha2_per_c from your program's data.
+    basis: "RTD (70 F) MEAN values, normalized to 0.0072 in ply thickness. Not B-basis: see IM7/8552-B-basis."
+    source: "NCAMP NCP-RP-2009-028 Rev B (2019), Hexcel 8552 IM7 Unidirectional Prepreg statistical analysis report, Tables 3-1, 3-3 and Section 4 (approved for public release). https://www.wichita.edu/industry_and_defense/NIAR/Documents/NCP-RP-2009-028-Rev-B-HEXCEL-8552-IM7-Uni-SAR-4-16-2019.pdf"
+    conditions:
+      CTD:
+        description: "cold temperature dry, -65 F"
+        temperature_c: -53.9
+        e1_gpa: 155.6      # E1t 22.57 Msi (normalized)
+        e2_gpa: 10.07      # E2t 1.46 Msi
+        g12_gpa: 5.93      # G12s 0.86 Msi
+        nu12: 0.270
+        xt_mpa: 2464       # 357.39 ksi
+        xc_mpa: 2044       # 296.49 ksi (from UNC0; the report calls its basis values estimates)
+        yt_mpa: 66.2       # 9.60 ksi
+        yc_mpa: 381.3      # 55.31 ksi
+        s12_mpa: 114.2     # maximum shear stress 16.56 ksi: no specimen reached 5% strain at CTD
+        basis: "CTD (-65 F) MEAN values. Shear strength is the maximum shear stress, because no CTD specimen reached 5% strain."
+      ETW:
+        description: "elevated temperature wet, 250 F, conditioned to equilibrium at 160 F and 85% relative humidity"
+        temperature_c: 121.1
+        e1_gpa: 165.5      # E1t 24.00 Msi (normalized)
+        e2_gpa: 5.58       # E2t 0.81 Msi
+        g12_gpa: 2.14      # G12s 0.31 Msi
+        nu12: 0.393
+        xt_mpa: 2299       # 333.50 ksi
+        xc_mpa: 1193       # 173.00 ksi (from UNC0)
+        yt_mpa: 24.1       # 3.49 ksi
+        yc_mpa: 131.1      # 19.02 ksi
+        s12_mpa: 38.2      # 5.54 ksi at 5% strain
+        basis: "ETW (250 F, wet) MEAN values. 250 F is 71 F below the wet glass transition the report gives (321 F)."
+
+  IM7/8552-B-basis:
+    aliases: [IM7-8552-B, IM7/8552-B]
+    description: "Hexcel IM7/8552 tape, NCAMP B-basis strengths (mean moduli); room temperature dry, with cold-dry and hot-wet conditions"
+    condition: RTD
+    temperature_c: 21.1
+    e1_gpa: 158.5
+    e2_gpa: 8.96
+    g12_gpa: 4.69
+    nu12: 0.316
+    ply_thickness_mm: 0.1829
+    density_kg_m3: 1580
+    xt_mpa: 2228         # 323.09 ksi, modified-CV B-basis (pooled), the value the report recommends
+    xc_mpa: 1504         # 218.20 ksi, modified-CV B-ESTIMATE: two batches only, not a B-basis value
+    yt_mpa: 52.3         # 7.59 ksi, B-basis (normal)
+    yc_mpa: 251.3        # 36.45 ksi, modified-CV B-basis
+    s12_mpa: 79.1        # 11.47 ksi at 5% strain, modified-CV B-ESTIMATE
+    basis: "RTD B-basis strengths as published, with MEAN moduli (the report gives no basis values for moduli). Fiber compression and shear are B-ESTIMATES that the report says do not meet CMH-17-1G requirements. Published basis values belong to the NCAMP material and process specifications (NMS 128/2, NPS 81228); a program may use them only after showing equivalency."
+    source: "NCAMP NCP-RP-2009-028 Rev B (2019), Tables 3-1 and 4-3 to 4-10. https://www.wichita.edu/industry_and_defense/NIAR/Documents/NCP-RP-2009-028-Rev-B-HEXCEL-8552-IM7-Uni-SAR-4-16-2019.pdf"
+    conditions:
+      CTD:
+        description: "cold temperature dry, -65 F"
+        temperature_c: -53.9
+        e1_gpa: 155.6
+        e2_gpa: 10.07
+        g12_gpa: 5.93
+        nu12: 0.270
+        xt_mpa: 2196       # 318.49 ksi, modified-CV B-basis
+        xc_mpa: 1832       # 265.75 ksi, modified-CV B-ESTIMATE
+        yt_mpa: 39.2       # 5.69 ksi, B-ESTIMATE (ANOVA); the report gives no modified-CV value
+        yc_mpa: 332.9      # 48.28 ksi, modified-CV B-basis
+        s12_mpa: 100.7     # maximum shear stress 14.61 ksi, modified-CV B-basis
+        basis: "CTD B-basis strengths with MEAN moduli; fiber compression and transverse tension are B-estimates."
+      ETW:
+        description: "elevated temperature wet, 250 F"
+        temperature_c: 121.1
+        e1_gpa: 165.5
+        e2_gpa: 5.58
+        g12_gpa: 2.14
+        nu12: 0.393
+        xt_mpa: 1820       # 263.95 ksi, B-basis (Weibull)
+        xc_mpa: 995.7      # 144.42 ksi, modified-CV B-ESTIMATE
+        yt_mpa: 20.7       # 3.00 ksi, modified-CV B-basis
+        yc_mpa: 114.9      # 16.66 ksi, modified-CV B-basis
+        s12_mpa: 33.7      # 4.89 ksi at 5% strain, modified-CV B-basis
+        basis: "ETW B-basis strengths with MEAN moduli; fiber compression is a B-estimate."
 
   IM7/8552-Camanho:
     aliases: [IM7-8552-Camanho]
@@ -45,6 +124,12 @@ materials:
     yt_mpa: 62.3
     yc_mpa: 199.8
     s12_mpa: 92.3
+    # Dilatometer values as printed in section 2.1 of the source, with no
+    # temperature range.  The fiber-direction value is about ten times larger in
+    # magnitude than is usual for carbon/epoxy tape: check it against your own
+    # data before relying on a thermal result.
+    alpha1_per_c: -5.5e-6
+    alpha2_per_c: 25.8e-6
     basis: "Mean of five specimens per ASTM test; unidirectional (not in-situ) transverse and shear strengths."
     source: "Camanho, Maimi, Davila, 'Prediction of size effects in notched laminates using continuum damage mechanics', NASA NTRS 20070035071, Tables 1-2. https://ntrs.nasa.gov/api/citations/20070035071/downloads/20070035071.pdf"
 

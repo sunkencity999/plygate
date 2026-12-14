@@ -22,6 +22,8 @@ class Ply:
     g12: float
     nu12: float
     material: str = ""
+    alpha1: float = 0.0   # 1/K
+    alpha2: float = 0.0
 
 
 def reduced_stiffness(e1, e2, g12, nu12):
@@ -101,8 +103,35 @@ def to_material_strain(eps, angle_deg):
                      -2 * s * c * ex + 2 * s * c * ey + (c * c - s * s) * gxy])
 
 
-def ply_states(plies, eps0, kappa):
+def free_thermal_strain(ply, delta_t=1.0):
+    """Unrestrained thermal strain [εx, εy, γxy] of one ply for a temperature
+    change, in laminate axes (engineering shear)."""
+    t = np.radians(ply.angle_deg)
+    c, s = np.cos(t), np.sin(t)
+    a1, a2 = ply.alpha1 * delta_t, ply.alpha2 * delta_t
+    return np.array([a1 * c * c + a2 * s * s, a1 * s * s + a2 * c * c,
+                     2.0 * (a1 - a2) * s * c])
+
+
+def thermal_resultants(plies, delta_t=1.0):
+    """Equivalent thermal force and moment resultants (N_T, M_T) for a uniform
+    temperature change: the loads that would produce the same strains."""
+    z = interfaces(plies)
+    n_t = np.zeros(3); m_t = np.zeros(3)
+    for k, p in enumerate(plies):
+        qb = transformed_stiffness(reduced_stiffness(p.e1, p.e2, p.g12, p.nu12),
+                                   p.angle_deg)
+        force = qb @ free_thermal_strain(p, delta_t)
+        n_t += force * (z[k + 1] - z[k])
+        m_t += force * (z[k + 1] ** 2 - z[k] ** 2) / 2.0
+    return n_t, m_t
+
+
+def ply_states(plies, eps0, kappa, delta_t=0.0):
     """Stress and strain at the bottom and top of every ply.
+
+    With a temperature change, eps0 and kappa are the total strains and the
+    stress comes from the part of the strain that is not free thermal expansion.
 
     Returns a list of dicts with laminate-axis and material-axis values."""
     z = interfaces(plies)
@@ -110,9 +139,10 @@ def ply_states(plies, eps0, kappa):
     for k, p in enumerate(plies):
         qb = transformed_stiffness(reduced_stiffness(p.e1, p.e2, p.g12, p.nu12),
                                    p.angle_deg)
+        free = free_thermal_strain(p, delta_t) if delta_t else 0.0
         for where, zz in (("bottom", z[k]), ("top", z[k + 1])):
             eps = eps0 + zz * kappa
-            sig = qb @ eps
+            sig = qb @ (eps - free)
             out.append({
                 "ply": k + 1, "angle_deg": p.angle_deg, "location": where, "z": zz,
                 "strain_xy": eps, "stress_xy": sig,

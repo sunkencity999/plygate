@@ -116,3 +116,111 @@ def strength_ratio(criterion, state, st: Strengths, ply):
     if criterion == "hashin":
         return hashin(state["stress_12"], st)
     raise ValueError(f"unknown failure criterion '{criterion}'")
+
+
+# ---- residual stress: the applied load scales, the residual stress does not ------
+def _linear_bounds(base, rate, bounds):
+    """Smallest R >= 0 at which base + R * rate reaches a bound.
+
+    bounds: (index, positive-side limit, negative-side limit, mode+, mode-)."""
+    best = (INF, "")
+    for i, hi, lo, mode_hi, mode_lo in bounds:
+        if base[i] >= hi:
+            return 0.0, mode_hi
+        if base[i] <= -lo:
+            return 0.0, mode_lo
+        if rate[i] > 0:
+            cand = ((hi - base[i]) / rate[i], mode_hi)
+        elif rate[i] < 0:
+            cand = ((-lo - base[i]) / rate[i], mode_lo)
+        else:
+            continue
+        if cand[0] < best[0]:
+            best = cand
+    return best
+
+
+def _material_strain(sig, e1, e2, g12, nu12):
+    s1, s2, t12 = sig
+    return (s1 / e1 - nu12 * s2 / e1, s2 / e2 - nu12 * s1 / e1, t12 / g12)
+
+
+def _index(criterion, sig, st, ply):
+    """Failure index: 1 / (strength ratio) of a stress state on its own."""
+    state = {"stress_12": sig,
+             "strain_12": _material_strain(sig, ply.e1, ply.e2, ply.g12, ply.nu12)}
+    ratio, mode = strength_ratio(criterion, state, st, ply)
+    return (0.0 if math.isinf(ratio) else 1.0 / ratio), mode
+
+
+def preloaded_ratio(criterion, residual, applied, st: Strengths, ply):
+    """Factor R on the applied stress at which  residual + R * applied  fails.
+
+    `residual` and `applied` are material-axis stresses [σ1, σ2, τ12]; the
+    residual (cure) stress stays fixed while the applied stress scales.
+    Returns (R, mode).  R is 0 when the residual stress alone has failed."""
+    r0 = tuple(float(v) for v in residual)
+    r1 = tuple(float(v) for v in applied)
+    if not any(r1):
+        return INF, ""
+    if criterion == "max_stress":
+        return _linear_bounds(r0, r1, (
+            (0, st.xt, st.xc, "fiber tension", "fiber compression"),
+            (1, st.yt, st.yc, "matrix tension", "matrix compression"),
+            (2, st.s, st.s, "in-plane shear", "in-plane shear")))
+    if criterion == "max_strain":
+        e0 = _material_strain(r0, ply.e1, ply.e2, ply.g12, ply.nu12)
+        e1 = _material_strain(r1, ply.e1, ply.e2, ply.g12, ply.nu12)
+        return _linear_bounds(e0, e1, (
+            (0, st.xt / ply.e1, st.xc / ply.e1, "fiber tension strain",
+             "fiber compression strain"),
+            (1, st.yt / ply.e2, st.yc / ply.e2, "matrix tension strain",
+             "matrix compression strain"),
+            (2, st.s / ply.g12, st.s / ply.g12, "in-plane shear strain",
+             "in-plane shear strain")))
+    if criterion == "tsai_wu":
+        f1 = 1.0 / st.xt - 1.0 / st.xc
+        f2 = 1.0 / st.yt - 1.0 / st.yc
+        f11 = 1.0 / (st.xt * st.xc)
+        f22 = 1.0 / (st.yt * st.yc)
+        f66 = 1.0 / st.s ** 2
+        f12 = -0.5 * math.sqrt(f11 * f22)
+
+        def quad(u, v):
+            return (f11 * u[0] * v[0] + f22 * u[1] * v[1] + f66 * u[2] * v[2]
+                    + f12 * (u[0] * v[1] + u[1] * v[0]))
+
+        def lin(u):
+            return f1 * u[0] + f2 * u[1]
+
+        c = quad(r0, r0) + lin(r0) - 1.0
+        if c >= 0:
+            return 0.0, "Tsai-Wu interaction"
+        a = quad(r1, r1)
+        b = 2.0 * quad(r0, r1) + lin(r1)
+        if a <= 0:
+            return (-c / b if b > 0 else INF), "Tsai-Wu interaction"
+        return (-b + math.sqrt(b * b - 4.0 * a * c)) / (2.0 * a), "Tsai-Wu interaction"
+    # Tsai-Hill and Hashin switch strengths with the sign of the stress, so the
+    # index along the load path is found numerically.
+    def index(r):
+        return _index(criterion, tuple(a + r * b for a, b in zip(r0, r1)), st, ply)
+
+    start, mode = index(0.0)
+    if start >= 1.0:
+        return 0.0, mode
+    hi = 1.0
+    for _ in range(200):
+        if index(hi)[0] >= 1.0:
+            break
+        hi *= 2.0
+    else:
+        return INF, ""
+    lo = 0.0
+    for _ in range(80):
+        mid = 0.5 * (lo + hi)
+        if index(mid)[0] >= 1.0:
+            hi = mid
+        else:
+            lo = mid
+    return hi, index(hi)[1]

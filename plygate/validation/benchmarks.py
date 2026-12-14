@@ -543,6 +543,237 @@ def ncamp_moduli():
         "value, so a compression-critical screen should use the compression modulus.")
 
 
+def ncamp_environment():
+    """The library's cold-dry and hot-wet property sets against laminate tests."""
+    from ..laminate.materials import resolve
+    mat = resolve("IM7/8552")
+    names = list(NCAMP_LAM)
+    modulus_t = {"CTD": (8.35, 5.52, 13.11), "ETW": (7.99, 4.47, 13.14)}      # Msi
+    modulus_c = {"ETW": (7.13, 4.10, 11.77)}
+    e1c = {"ETW": 20.37 * MSI}
+    unt = {"CTD": (99.35, 70.22, 174.18), "ETW": (112.46, 54.17, 187.43)}     # ksi
+    unc = {"ETW": (57.68, 40.61, 79.42)}
+    oht = {"RTD": (59.00, 43.65, 86.59), "ETW": (66.97, 38.39, 114.86)}
+    ohc = {"RTD": (49.37, 38.80, 63.24), "ETW": (35.52, 25.76, 46.42)}
+    ohc_layups = {"quasi-isotropic (25/50/25)": "[45/0/-45/90]3s",
+                  "soft (10/80/10)": NCAMP_LAM["soft (10/80/10)"][0],
+                  "hard (50/40/10)": NCAMP_LAM["hard (50/40/10)"][0]}
+    labels = {"CTD": "cold dry (-65 F)", "RTD": "room temperature dry",
+              "ETW": "hot wet (250 F)"}
+    rows = []
+
+    def plies(layup, c, e1=None):
+        return _lam(layup, NCAMP_T, e1 or c.e1, c.e2, c.g12, c.nu12)
+
+    def strengths(c):
+        return fl.Strengths(c.xt, c.xc, c.yt, c.yc, c.s12)
+
+    for cond in ("CTD", "ETW"):
+        c = mat.at(cond)
+        for i, name in enumerate(names):
+            lay_t, lay_c = NCAMP_LAM[name]
+            rows.append(Row(f"{labels[cond]}, {name}: tension modulus",
+                            modulus_t[cond][i] * MSI / 1e9, _ex(plies(lay_t, c)) / 1e9,
+                            "GPa", 8.0))
+            if cond in modulus_c:
+                rows.append(Row(f"{labels[cond]}, {name}: compression modulus "
+                                f"(with E1 in compression)",
+                                modulus_c[cond][i] * MSI / 1e9,
+                                _ex(plies(lay_c, c, e1c[cond])) / 1e9, "GPa", 8.0))
+    for cond in ("CTD", "ETW"):
+        c = mat.at(cond)
+        for i, name in enumerate(names):
+            lay_t, lay_c = NCAMP_LAM[name]
+            res = _first_failure(plies(lay_t, c), strengths(c), [1.0, 0, 0])
+            rows.append(Row(f"{labels[cond]}, {name}: first-ply failure vs measured "
+                            f"tension ultimate", unt[cond][i] * KSI / 1e6,
+                            res["tsai_wu"] / 1e6, "MPa", None, kind="below"))
+            if cond in unc:
+                res = _first_failure(plies(lay_c, c), strengths(c), [-1.0, 0, 0])
+                rows.append(Row(f"{labels[cond]}, {name}: first-ply failure vs measured "
+                                f"compression strength", unc[cond][i] * KSI / 1e6,
+                                res["tsai_wu"] / 1e6, "MPa", None, kind="info"))
+    for cond in ("RTD", "ETW"):
+        c = mat.at(cond)
+        for i, name in enumerate(names):
+            res = _first_failure(plies(NCAMP_LAM[name][0], c), strengths(c), [1.0, 0, 0])
+            rows.append(Row(f"{labels[cond]}, {name}: first fiber failure of the "
+                            f"UNNOTCHED laminate vs measured OPEN-HOLE tension strength",
+                            oht[cond][i] * KSI / 1e6, res["fiber"] / 1e6, "MPa", None,
+                            kind="info"))
+            res = _first_failure(plies(ohc_layups[name], c), strengths(c), [-1.0, 0, 0])
+            rows.append(Row(f"{labels[cond]}, {name}: first-ply failure of the "
+                            f"UNNOTCHED laminate vs measured OPEN-HOLE compression strength",
+                            ohc[cond][i] * KSI / 1e6, res["tsai_wu"] / 1e6, "MPa", None,
+                            kind="info"))
+    return Benchmark(
+        "ncamp-im7-8552-environment",
+        "Cold-dry and hot-wet laminates, and open-hole strength (NCAMP)", "measured",
+        f"{NCAMP}, Tables 3-3 and 3-4; laminate definitions from NCAMP CAM-RP-2009-015 Rev A",
+        NCAMP_URL,
+        "The three NCAMP laminates tested at -65 F dry and at 250 F after moisture "
+        "conditioning, analysed with the library's CTD and ETW property sets for "
+        "IM7/8552 (lamina means from the same program). Open-hole coupons have a "
+        "0.25 in hole in a 1.5 in width.",
+        rows,
+        "Stiffness: the condition property sets predict the measured laminate modulus "
+        "within 7% cold and hot-wet. Strength without a hole: in tension, first-ply "
+        "failure stays below the measured ultimate in every case; in hot-wet "
+        "compression it exceeded the measured strength of two of the three laminates "
+        "(by 11% and 15%), as it does at room temperature. Open hole: the strength "
+        "check knows nothing about holes. The unnotched fiber-failure estimate is 1.4 "
+        "to 2.4 times the measured open-hole tension strength, and unnotched first-ply "
+        "failure is 1.0 to 2.0 times the measured open-hole compression strength. A "
+        "laminate with fastener holes must be screened against notched design values: "
+        "give the screen your program's design strain "
+        "cutoffs (criteria.design_strain, or design_strain in the material data).")
+
+
+# ---- published: thermal residual stress ----------------------------------------------------
+def _thermal_state(plies, delta_t):
+    """(N_T, M_T, eps0, kappa, ply states) of a free laminate after a temperature change."""
+    A, B, D = clt.abd(plies)
+    n_t, m_t = clt.thermal_resultants(plies, delta_t)
+    eps0, kappa = clt.midplane_response(A, B, D, n_t, m_t)
+    return n_t, m_t, eps0, kappa, clt.ply_states(plies, eps0, kappa, delta_t)
+
+
+def thermal_nettles():
+    props = dict(e1=20.01e6 * PSI, e2=1.301e6 * PSI, g12=1.001e6 * PSI, nu12=0.3,
+                 alpha1=-0.072e-6, alpha2=32.4e-6)          # expansion per deg F
+    t = 0.005 * INCH
+    # the report's +45 ply is on top (z > 0); the first ply listed here is the bottom
+    plies = [clt.Ply(a, t, **props) for a in (90.0, 0.0, 45.0)]
+    n_t, m_t, eps0, kappa, states = _thermal_state(plies, -280.0)
+    lbf_in = LBF / INCH
+    rows = []
+    for name, ref, got in (("N_T x", -112.6, n_t[0] / lbf_in), ("N_T y", -112.6, n_t[1] / lbf_in),
+                           ("N_T xy", 21.91, n_t[2] / lbf_in)):
+        rows.append(Row(f"thermal force resultant {name}", ref, got, "lb/in", 1.5))
+    for name, ref, got in (("M_T x", 0.1093, m_t[0] / LBF), ("M_T y", -0.1084, m_t[1] / LBF),
+                           ("M_T xy", 0.1095, m_t[2] / LBF)):
+        rows.append(Row(f"thermal moment resultant {name}", ref, got, "lb", 1.5))
+    for name, ref, got in (("εx", -0.0009731, eps0[0]), ("εy", -0.002794, eps0[1]),
+                           ("γxy", 0.002383, eps0[2])):
+        rows.append(Row(f"midplane strain {name}", ref * 1e6, got * 1e6, "microstrain", 1.5))
+    for name, ref, got in (("κx", 0.1371, kappa[0] * INCH), ("κy", -0.4733, kappa[1] * INCH),
+                           ("κxy", 0.6130, kappa[2] * INCH)):
+        rows.append(Row(f"curvature {name}", ref, got, "1/in", 1.5))
+    by = {(s_["ply"], s_["location"]): s_ for s_ in states}
+    published = [  # (ply number bottom-up, location, label, component index, ksi)
+        (3, "top", "top of the +45 ply: σx", 0, 11.80),
+        (2, "top", "top of the 0 ply: σx", 0, -11.09),
+        (2, "top", "top of the 0 ply: σy", 1, 6.41),
+        (2, "bottom", "bottom of the 0 ply: σx", 0, -24.0),
+        (2, "bottom", "bottom of the 0 ply: σy", 1, 9.24),
+        (1, "top", "top of the 90 ply: σy", 1, -29.8),
+        (1, "top", "top of the 90 ply: σx", 0, 9.51),
+        (1, "bottom", "bottom of the 90 ply: σy", 1, 17.6),
+        (1, "bottom", "bottom of the 90 ply: σx", 0, 9.55),
+    ]
+    for ply, loc, label, comp, ksi in published:
+        rows.append(Row(f"residual stress, {label}", ksi,
+                        float(by[(ply, loc)]["stress_xy"][comp]) / KSI, "ksi", 3.0))
+    return Benchmark(
+        "thermal-nettles-rp1351", "Cure residual stress in an unsymmetric laminate", "published",
+        "Nettles, 'Basic Mechanics of Laminated Composite Plates', NASA RP-1351 (1994), "
+        "Example 9, Eqs. E9.12 to E9.30 and the stress table on p. 86",
+        "https://ntrs.nasa.gov/api/citations/19950009349/downloads/19950009349.pdf",
+        "AS4/3501-6 [+45/0/90]T plate cured at 350 F and cooled to 70 F with no load: "
+        "thermal resultants, the strains and curvatures of the free laminate, and ply "
+        "stresses.",
+        rows,
+        "The report carries four significant figures through a hand inversion, so its "
+        "strains differ from a double-precision solution by up to 1.2%; the tolerance "
+        "allows for that. Stresses below 4 ksi are not compared, because the report's "
+        "rounding is a large fraction of them.")
+
+
+def thermal_tsai_hahn():
+    materials = {  # name: (eL %, eT %, EL, ET, GLT in GN/m2, nuLT, Y, S in MN/m2)
+        "boron/epoxy": (0.118, 0.451, 201.0, 21.7, 5.4, 0.17, 56.0, 62.3),
+        "boron/polyimide": (0.081, 0.443, 222.0, 14.5, 7.7, 0.16, 10.8, 25.9),
+        "glass/epoxy": (0.072, 0.530, 60.7, 24.8, 12.0, 0.23, 46.0, 45.0),
+    }
+    calculated = {  # -e0 %, -e90 %, -e45 %, transverse stress / Y, shear stress / S (45 ply)
+        "boron/epoxy": (0.109, 0.259, 0.184, 0.99, 0.13),
+        "boron/polyimide": (0.075, 0.186, 0.131, 4.09, 0.33),
+        "glass/epoxy": (0.117, 0.361, 0.239, 1.39, 0.65),
+    }
+    measured = {"boron/epoxy": (0.123, 0.234, 0.171), "boron/polyimide": (0.100, 0.214, 0.163),
+                "glass/epoxy": (0.105, 0.260, 0.182)}
+    rows = []
+    for name, (e_l, e_t, el, et, glt, nu, y, s_) in materials.items():
+        # the free lamina strains on cooling are minus the tabulated curing strains
+        plies = [clt.Ply(a, 0.125e-3, el * 1e9, et * 1e9, glt * 1e9, nu,
+                         alpha1=-e_l / 100.0, alpha2=-e_t / 100.0)
+                 for a in parse_layup("[0_2/45/-45]s")]
+        _, _, eps0, _, states = _thermal_state(plies, 1.0)
+        e0, e90 = -eps0[0] * 100.0, -eps0[1] * 100.0
+        e45 = -(0.5 * (eps0[0] + eps0[1]) + 0.5 * eps0[2]) * 100.0
+        ply45 = next(st for st in states if st["angle_deg"] == 45.0)
+        ref = calculated[name]
+        rows += [
+            Row(f"{name}: laminate strain along 0°", ref[0], e0, "%", 1.0),
+            Row(f"{name}: laminate strain along 90°", ref[1], e90, "%", 1.0),
+            Row(f"{name}: laminate strain along 45°", ref[2], e45, "%", 1.0),
+            Row(f"{name}: residual transverse stress in the 45° ply / transverse strength",
+                ref[3], float(ply45["stress_12"][1]) / (y * 1e6), "", 1.0),
+            Row(f"{name}: residual shear stress in the 45° ply / shear strength",
+                ref[4], abs(float(ply45["stress_12"][2])) / (s_ * 1e6), "", 4.0),
+        ]
+        for label, got, meas in (("0°", e0, measured[name][0]), ("90°", e90, measured[name][1]),
+                                 ("45°", e45, measured[name][2])):
+            rows.append(Row(f"{name}: MEASURED laminate strain along {label}", meas, got, "%",
+                            None, kind="info"))
+    return Benchmark(
+        "thermal-tsai-hahn", "Curing strains and residual stress in [0₂/±45]s laminates",
+        "published",
+        "Tsai & Hahn, Composite Materials Workbook, AFML-TR-78-33 (1978), Tables 63 to 65 "
+        "(data of Daniel & Liber, NASA CR-134828)",
+        "https://archive.org/details/DTIC_ADA058534",
+        "Symmetric [0₂/±45] laminates of three material systems, free lamina curing "
+        "strains imposed: laminate strains in three directions and the residual stress "
+        "in the 45° ply as a fraction of the lamina strength. The table's calculated "
+        "values are checked; its strain-gauge measurements are shown for information.",
+        rows,
+        "The workbook's graphite/epoxy and graphite/polyimide rows are left out: the "
+        "printed results for those two do not follow from the printed inputs. Note the "
+        "published ratios above 1: thin-laminate theory predicts that curing stress "
+        "alone exceeds the transverse strength of these 1970s systems, and the "
+        "measured strains are 10 to 30% away from the calculated ones.")
+
+
+def thermal_cross_ply():
+    props = dict(e1=181e9, e2=10.3e9, g12=7.17e9, nu12=0.28, alpha1=0.02e-6, alpha2=22.5e-6)
+    plies = [clt.Ply(a, 5e-3, **props) for a in (0.0, 90.0)]
+    n_t, m_t, eps0, kappa, states = _thermal_state(plies, -75.0)
+    top = states[-1]
+    rows = [
+        Row("thermal force resultant N_T x", -1.131238e5, n_t[0], "Pa·m", 0.01),
+        Row("thermal moment resultant M_T x", -153.7776, m_t[0], "Pa·m²", 0.01),
+        Row("thermal moment resultant M_T y", 153.7776, m_t[1], "Pa·m²", 0.01),
+        Row("midplane strain εx", -390.7152, eps0[0] * 1e6, "microstrain", 0.01),
+        Row("midplane strain εy", -390.7152, eps0[1] * 1e6, "microstrain", 0.01),
+        Row("curvature κx", -0.1276476, kappa[0], "1/m", 0.01),
+        Row("curvature κy", 0.1276476, kappa[1], "1/m", 0.01),
+        Row("stress σx at the outer surface of the 90° ply", 7.5348,
+            float(top["stress_xy"][0]) / 1e6, "MPa", 0.01),
+        Row("stress σy at the outer surface of the 90° ply", 47.183,
+            float(top["stress_xy"][1]) / 1e6, "MPa", 0.01),
+    ]
+    return Benchmark(
+        "thermal-cross-ply", "Residual stress in a [0/90] laminate cooled by 75 °C", "published",
+        "S. Dağ, METU ME 451 course worksheet 'Example on residual stresses in the [0/90] "
+        "laminate' (File 6.4), a worked symbolic-algebra solution",
+        "https://users.metu.edu.tr/sdag/ME451/File_6_4.pdf",
+        "Two 5 mm graphite/epoxy plies, [0/90], cooled by 75 °C with no load: thermal "
+        "resultants, midplane strains, curvatures and the stress at the outer surface.",
+        rows,
+        "A university course worksheet, not a refereed source: it is used because it "
+        "prints seven significant figures, which the handbook example above does not.")
+
+
 # ---- measured: strength -----------------------------------------------------------------
 def strength_onset():
     rows = []
@@ -656,5 +887,7 @@ def bending_thickness_limit():
 
 ALL = [kaw_abd, kaw_response, kaw_failure, nafems_strength, navier_bending, ansys_vm82,
        nafems_strip, buckling_crossply, buckling_angleply, buckling_shear,
-       nemeth_analysis, nemeth_tests, garber_moduli, ncamp_moduli, strength_onset,
+       thermal_nettles, thermal_tsai_hahn, thermal_cross_ply,
+       nemeth_analysis, nemeth_tests, garber_moduli, ncamp_moduli, ncamp_environment,
+       strength_onset,
        buckling_thickness_limit, bending_thickness_limit]

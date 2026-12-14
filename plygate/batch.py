@@ -75,11 +75,14 @@ def _headline(report):
     checks = report.get("checks") or {}
     if report.get("kind") == "design_screen":
         bits = []
-        for key, label in (("strength", "strength MS"), ("buckling", "buckling MS")):
+        for key, label in (("strength", "strength MS"), ("design_strain", "strain MS"),
+                           ("buckling", "buckling MS")):
             cases = (checks.get(key) or {}).get("load_cases") or []
-            ms = [c["margin_of_safety"] for c in cases if c.get("margin_of_safety") is not None]
-            if ms:
-                bits.append(f"min {label} {min(ms):+.2f}")
+            with_ms = [c for c in cases if c.get("margin_of_safety") is not None]
+            if with_ms:
+                worst_case = min(with_ms, key=lambda c: c["margin_of_safety"])
+                which = f" ({worst_case['name']})" if len(cases) > 1 else ""
+                bits.append(f"min {label} {worst_case['margin_of_safety']:+.2f}{which}")
         flagged = [r["id"] for r in (checks.get("design_rules") or {}).get("rules", [])
                    if r["status"] in ("fail", "marginal")]
         if flagged:
@@ -97,15 +100,30 @@ def _headline(report):
     return ""
 
 
-def run_batch(paths, out, html_reports=True, render=True, weights=None, html=None):
-    from .cli import detect_kind, run_drape, run_screen
+def run_batch(paths, out, html_reports=True, render=True, weights=None, html=None,
+              loads_file=None, all_panels=False):
+    """Screen every config.  With `loads_file`, design screens take their load
+    cases from that table: each config uses the rows for the panel named like
+    the config, or, with `all_panels`, runs once per panel in the table."""
+    from .cli import _folder_name, detect_kind, run_drape, run_screen
     if html is not None:
         html_reports = html
     files = collect(paths)
     out = Path(out)
+    panels = [None]
+    if all_panels:
+        if loads_file is None:
+            raise ConfigError("batch: --all-panels needs --loads")
+        from .laminate.loads import panels_in
+        panels = panels_in(loads_file)
+        if not panels:
+            raise ConfigError(f"batch: --all-panels needs a panel column in "
+                              f"{Path(loads_file).name}")
     rows = []
-    for f in files:
-        row = {"config": f.name, "name": f.stem, "kind": "", "verdict": "", "exit_code": "",
+    for f, panel in ((f, panel) for f in files for panel in panels):
+        label = f.stem if panel is None else f"{f.stem}@{panel}"
+        row = {"config": f.name, "name": label, "panel": panel or "", "kind": "",
+               "verdict": "", "exit_code": "",
                "headline": "", "first_reason": "", "report": "",
                "known_outcome": "", "known_source": "", "agreement": ""}
         try:
@@ -114,14 +132,19 @@ def run_batch(paths, out, html_reports=True, render=True, weights=None, html=Non
             kind = detect_kind(f)
             row["kind"] = kind
             if kind == "screen":
-                report = run_screen(f, out, html=html_reports, quiet=True)
+                report = run_screen(f, out, html=html_reports, quiet=True,
+                                    loads_file=loads_file, loads_panel=panel,
+                                    run_name=None if panel is None else
+                                    f"{load_yaml(f).get('name', f.stem)}@{panel}")
             else:
+                if panel not in (None, panels[0]):
+                    continue        # a drape preview has no load table: run it once
                 report = run_drape(f, out, weights=weights, render=render,
                                    html=html_reports, quiet=True)
             row.update(name=report["config_name"], verdict=report["verdict"],
                        exit_code=report["exit_code"], headline=_headline(report),
                        first_reason=(report.get("reasons") or [""])[0],
-                       report=f"{report['config_name']}/screening_report.json")
+                       report=f"{_folder_name(report['config_name'])}/screening_report.json")
         except ConfigError as err:
             row.update(verdict=INVALID_CONFIG, exit_code=EXIT_CODES[INVALID_CONFIG],
                        first_reason=str(err))
@@ -132,7 +155,8 @@ def run_batch(paths, out, html_reports=True, render=True, weights=None, html=Non
                 traceback.print_exc()
         row["agreement"] = agreement(row["known_outcome"] or None, row["verdict"])
         rows.append(row)
-        print(f"  {row['verdict']:16s} {row['config']:38s} {row['headline']}")
+        shown = row["config"] if panel is None else f"{row['config']} @ {panel}"
+        print(f"  {row['verdict']:16s} {shown:38s} {row['headline']}")
 
     overall = worst(r["verdict"] for r in rows)
     counts = {}
@@ -168,7 +192,8 @@ def _write_html(path, rows, counts, overall, linked, retro=None):
         cls = _VERDICT_CLASS.get(r["verdict"], "info")
         name = esc(r["name"])
         if linked and r["report"]:
-            name = f'<a href="{esc(r["name"])}/report.html">{name}</a>'
+            folder = r["report"].rsplit("/", 1)[0]
+            name = f'<a href="{esc(folder)}/report.html">{name}</a>'
         known = ""
         if retro:
             known = (f"<td>{esc(r['known_outcome'])}"

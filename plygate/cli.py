@@ -62,10 +62,18 @@ def _write_html(report, out_dir, quiet=False):
         eprint(f"HTML report failed (verdict unaffected): {err}")
 
 
-def run_screen(config, out, html=True, quiet=False):
+def _folder_name(name):
+    """A report name as a folder name that every file system accepts."""
+    return "".join(ch if ch.isalnum() or ch in "-_.@+" else "_" for ch in str(name)) or "run"
+
+
+def run_screen(config, out, html=True, quiet=False, loads_file=None, loads_panel=None,
+               run_name=None):
     from .laminate import screen
-    spec = screen.load_spec(config)
-    out_dir = Path(out) / spec.name
+    spec = screen.load_spec(config, loads_file=loads_file, loads_panel=loads_panel)
+    if run_name:
+        spec.name = run_name
+    out_dir = Path(out) / _folder_name(spec.name)
     if not quiet:
         lam = [p.angle_deg for p in spec.plies]
         print(f"design screen: {spec.name}  ({len(lam)} plies, "
@@ -130,7 +138,11 @@ def run_drape(config, out, weights=None, render=True, html=True, quiet=False):
 def run_any(config, out, **kw):
     kind = detect_kind(config)
     if kind == "screen":
-        return run_screen(config, out, html=kw.get("html", True), quiet=kw.get("quiet", False))
+        return run_screen(config, out, html=kw.get("html", True), quiet=kw.get("quiet", False),
+                          loads_file=kw.get("loads_file"), loads_panel=kw.get("loads_panel"))
+    if kw.get("loads_file"):
+        raise ConfigError("--loads applies to design-screen configs; this is a drape "
+                          "preview config")
     return run_drape(config, out, weights=kw.get("weights"), render=kw.get("render", True),
                      html=kw.get("html", True), quiet=kw.get("quiet", False))
 
@@ -147,12 +159,39 @@ def _failure_report(config, verdict, message):
 def cmd_batch(args):
     from .batch import run_batch
     return run_batch(args.paths, args.out, html=not args.no_html,
-                     render=not args.no_render, weights=args.weights)
+                     render=not args.no_render, weights=args.weights,
+                     loads_file=args.loads, all_panels=args.all_panels)
 
 
 def cmd_validate(args):
     from .validation.runner import run_validation
     return run_validation(args.out, quiet=False, verbose=not args.summary)
+
+
+def cmd_f06_loads(args):
+    from .laminate import nastran
+    records, info = nastran.read_f06_shell_forces(args.f06)
+    panels = nastran.read_panel_map(args.panels)
+    rows, missing = nastran.panel_loads(records, panels, reduce=args.reduce)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    nastran.write_loads_table(rows, args.out, header_lines=(
+        f"panel loads from {info['file']} with panel map {Path(args.panels).name}, "
+        f"reduction: {args.reduce}",
+        "units are the model's; moments are in the laminate-theory sign convention "
+        "(opposite to the Nastran print)"))
+    print(f"{info['file']}: {info['elements']} shell elements "
+          f"({', '.join(info['element_types'])}), subcase(s) "
+          f"{', '.join(str(s) for s in info['subcases'])}")
+    used = len({r["panel"] for r in rows})
+    print(f"wrote {len(rows)} load case(s) for {used} panel(s): {args.out}")
+    for panel, ids in missing.items():
+        shown = ", ".join(str(e) for e in ids[:8]) + (", ..." if len(ids) > 8 else "")
+        print(f"  warning: panel '{panel}': {len(ids)} element(s) have no force "
+              f"results in the file ({shown})")
+    print("The forces are in the axes Nastran printed them in (element or material). "
+          "Check that x is the layup's 0-degree direction, and name the model's "
+          "units in the config: loads_file: {path: ..., units: n_mm | lbf_in | n_m}")
+    return 0
 
 
 def cmd_materials(args):
@@ -179,12 +218,18 @@ def build_parser():
     parser.add_argument("--version", action="version", version=f"plygate {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    def common(p, drape=False):
+    def common(p, drape=False, loads=False):
         p.add_argument("config", type=Path, help="config YAML")
         p.add_argument("--out", type=Path, default=Path("results"),
                        help="output directory (default: results/)")
         p.add_argument("--no-html", action="store_true",
                        help="skip the readable report.html")
+        if loads:
+            p.add_argument("--loads", type=Path, default=None, metavar="CSV",
+                           help="take the load cases from this table (see the "
+                                "reference: loads table)")
+            p.add_argument("--loads-panel", default=None, metavar="ID",
+                           help="which panel's rows to use (default: the config name)")
         if drape:
             p.add_argument("--weights", type=Path, default=None,
                            help=f"NeDO checkpoint (default: vendored {DEFAULT_CHECKPOINT.name})")
@@ -192,11 +237,11 @@ def build_parser():
                            help="skip before/after frame rendering")
 
     common(sub.add_parser("screen", help="design screen: layup rules, first-ply "
-                                         "failure margins, panel buckling"))
+                                         "failure margins, panel buckling"), loads=True)
     common(sub.add_parser("drape", help="drape preview: learned solver + "
                                         "quasi-static polish"), drape=True)
     common(sub.add_parser("check", help="run whichever screen the config describes"),
-           drape=True)
+           drape=True, loads=True)
 
     b = sub.add_parser("batch", help="screen every config in a folder and write a summary")
     b.add_argument("paths", nargs="+", type=Path, help="config files or folders")
@@ -204,12 +249,32 @@ def build_parser():
     b.add_argument("--no-html", action="store_true")
     b.add_argument("--no-render", action="store_true")
     b.add_argument("--weights", type=Path, default=None)
+    b.add_argument("--loads", type=Path, default=None, metavar="CSV",
+                   help="take every design screen's load cases from this table; each "
+                        "config uses the rows whose panel is its name")
+    b.add_argument("--all-panels", action="store_true",
+                   help="with --loads: screen each config once for every panel in "
+                        "the table")
 
     v = sub.add_parser("validate", help="reproduce the published benchmark results")
     v.add_argument("--out", type=Path, default=None,
                    help="write validation_results.json here")
     v.add_argument("--summary", action="store_true",
                    help="one line per benchmark instead of every value")
+
+    f = sub.add_parser("f06-loads", help="turn the shell forces of a Nastran .f06 "
+                                         "into a loads table, by panel")
+    f.add_argument("f06", type=Path, help="printed output of a static run with "
+                                          "FORCE(PRINT) for the shell elements")
+    f.add_argument("--panels", type=Path, required=True, metavar="CSV",
+                   help="which elements make up each panel: columns panel, elements "
+                        "(for example '1001 THRU 1024')")
+    f.add_argument("--out", type=Path, default=Path("loads.csv"),
+                   help="the loads table to write (default: loads.csv)")
+    f.add_argument("--reduce", choices=("mean", "elements", "both"), default="mean",
+                   help="mean: one load case per subcase, the average over the "
+                        "panel's elements (default). elements: one per element. "
+                        "both: the two together")
 
     m = sub.add_parser("materials", help="list the built-in material library")
     m.add_argument("name", nargs="?", help="show one material in full")
@@ -236,19 +301,25 @@ def main(argv=None):
         print(BANNER)
     try:
         if args.command == "screen":
-            return run_screen(args.config, args.out, html=not args.no_html)["exit_code"]
+            return run_screen(args.config, args.out, html=not args.no_html,
+                              loads_file=args.loads,
+                              loads_panel=args.loads_panel)["exit_code"]
         if args.command == "drape":
             return run_drape(args.config, args.out, weights=args.weights,
                              render=not args.no_render, html=not args.no_html)["exit_code"]
         if args.command == "check":
             return run_any(args.config, args.out, weights=args.weights,
-                           render=not args.no_render, html=not args.no_html)["exit_code"]
+                           render=not args.no_render, html=not args.no_html,
+                           loads_file=args.loads,
+                           loads_panel=args.loads_panel)["exit_code"]
         if args.command == "batch":
             return cmd_batch(args)
         if args.command == "validate":
             return cmd_validate(args)
         if args.command == "materials":
             return cmd_materials(args)
+        if args.command == "f06-loads":
+            return cmd_f06_loads(args)
     except ConfigError as err:
         eprint(f"\n==== {INVALID_CONFIG} ====\n  {err}")
         eprint("No screen was run. Fix the config and try again.")

@@ -15,6 +15,15 @@ Config (all quantities in the units engineers write down):
       failure: tsai_wu
       factor_of_safety: 1.5       # applied to limit load cases
 
+Optional:
+
+    loads_file: wing_loads.csv    # load cases from a table (see laminate/loads.py)
+    condition: ETW                # environmental condition of the material data;
+                                  # a load case may set its own
+    thermal:
+      cure_temperature_c: 177     # stress-free temperature
+      service_temperature_c: 21   # residual stress from the difference is included
+
 Everything here is closed-form classical laminate theory.  It is fast and
 deterministic, and it is checked against published reference solutions
 (`plygate validate`).  It is still a pre-screen: see NOT_COVERED.
@@ -27,15 +36,20 @@ import numpy as np
 from ..common import (ConfigError, EXIT_CODES, FAIL, MARGINAL, OUT_OF_ENVELOPE,
                       PASS, base_report, check_keys, load_yaml, number)
 from . import buckling as buck
-from . import clt, failure, rules as rules_mod
+from . import clt, failure, loads as loads_mod, rules as rules_mod
 from .layup import describe, normalize_angle, parse_layup
 from .materials import Material, resolve
 
 _TOP = {"name", "kind", "material", "material_file", "layup", "plies",
-        "ply_thickness_mm", "panel", "loads", "criteria", "rules", "notes",
-        "known_outcome"}
+        "ply_thickness_mm", "panel", "loads", "loads_file", "condition", "thermal",
+        "criteria", "rules", "notes", "known_outcome"}
 _PANEL = {"a_mm", "b_mm", "edges"}
-_LOAD = {"name", "type", "nx", "ny", "nxy", "mx", "my", "mxy"}
+_LOAD = {"name", "type", "nx", "ny", "nxy", "mx", "my", "mxy", "qx", "qy",
+         "condition", "delta_t_c"}
+_LOADS_FILE = {"path", "panel", "units"}
+_THERMAL = {"cure_temperature_c", "service_temperature_c", "delta_t_c"}
+# with more failing load cases than this, the report lists the worst and counts the rest
+MAX_REASONS_PER_CHECK = 5
 _CRITERIA = {"failure", "factor_of_safety", "buckling_factor_of_safety",
              "strength_knockdown", "marginal_margin", "design_strain",
              "matrix_failure"}
@@ -53,9 +67,11 @@ SPAN_THICKNESS_OK = 50.0        # at or above: thin-plate buckling is trusted
 SPAN_THICKNESS_MIN = 20.0       # below: buckling is not evaluated at all
 
 NOT_COVERED = [
-    "notches, holes and bolted joints (bearing, bypass, open-hole strength)",
-    "impact damage and damage tolerance (compression after impact)",
-    "environment and statistical basis, beyond the single strength_knockdown factor",
+    "notches, holes and bolted joints (bearing, bypass, open-hole strength), "
+    "except through the design strain cutoffs you supply",
+    "impact damage and damage tolerance, except through the design strain cutoffs "
+    "you supply",
+    "moisture swelling, and any environment the material data has no condition for",
     "ply drops, tapers and free-edge interlaminar stresses",
     "curved panels, stiffener interaction and postbuckling",
     "transverse shear and through-thickness stresses",
@@ -67,7 +83,10 @@ NOT_COVERED = [
 class ScreenSpec:
     """Validated design-screen input."""
 
-    def __init__(self, raw: dict, default_name="unnamed", base_dir=None):
+    def __init__(self, raw: dict, default_name="unnamed", base_dir=None,
+                 loads_file=None, loads_panel=None):
+        """`loads_file` and `loads_panel` are command-line overrides of the
+        config's own `loads_file` entry."""
         check_keys(raw, _TOP, "config")
         kind = raw.get("kind", "screen")
         if kind != "screen":
@@ -94,7 +113,9 @@ class ScreenSpec:
                       if raw.get("ply_thickness_mm") is not None else None)
 
         self.plies = []
+        self.ply_defs = []            # (angle, base material, thickness) per ply
         self.materials = {}
+        self._states = {}
         if "layup" in raw:
             if default_mat is None:
                 raise ConfigError("config: `material` is required with `layup`")
@@ -139,26 +160,68 @@ class ScreenSpec:
                 raise ConfigError(f"panel.edges: must be one of {', '.join(buck.EDGES)}; "
                                   f"got {self.edges!r}")
 
+        # ---- environment and temperature ----------------------------------------
+        self.condition = (str(raw["condition"]) if raw.get("condition") is not None
+                          else None)
+        if self.condition is not None:
+            for mat in self.materials.values():
+                mat.at(self.condition, "condition")
+        thermal = check_keys(raw.get("thermal") or {}, _THERMAL, "thermal")
+        temp = dict(minimum=-273.15, maximum=1000.0)
+        self.cure_temperature = (number(thermal["cure_temperature_c"],
+                                        "thermal.cure_temperature_c", **temp)
+                                 if thermal.get("cure_temperature_c") is not None else None)
+        self.service_temperature = (number(thermal["service_temperature_c"],
+                                           "thermal.service_temperature_c", **temp)
+                                    if thermal.get("service_temperature_c") is not None
+                                    else None)
+        self.thermal_delta = (number(thermal["delta_t_c"], "thermal.delta_t_c",
+                                     minimum=-1500, maximum=1500)
+                              if thermal.get("delta_t_c") is not None else None)
+        if self.thermal_delta is not None and (self.cure_temperature is not None
+                                               or self.service_temperature is not None):
+            raise ConfigError("thermal: give either delta_t_c or the cure and service "
+                              "temperatures, not both")
+        if self.service_temperature is not None and self.cure_temperature is None:
+            raise ConfigError("thermal: service_temperature_c needs cure_temperature_c")
+        self.thermal_given = bool(thermal)
+
         # ---- loads ------------------------------------------------------------
         self.loads = []
+        self.loads_source = None
         loads = raw.get("loads") or []
         if not isinstance(loads, list):
             raise ConfigError("loads: expected a list of load cases")
         for i, lc in enumerate(loads):
-            where = f"loads[{i}]"
-            check_keys(lc, _LOAD, where)
-            ltype = str(lc.get("type", "limit")).lower()
-            if ltype not in ("limit", "ultimate"):
-                raise ConfigError(f"{where}.type: must be 'limit' or 'ultimate', got {ltype!r}")
-            vals = {k: number(lc.get(k, 0.0), f"{where}.{k}") for k in
-                    ("nx", "ny", "nxy", "mx", "my", "mxy")}
-            self.loads.append({
-                "name": str(lc.get("name", f"LC{i + 1}")), "type": ltype,
-                # N/mm -> N/m ; N·mm/mm is numerically N·m/m
-                "N": np.array([vals["nx"], vals["ny"], vals["nxy"]]) * 1e3,
-                "M": np.array([vals["mx"], vals["my"], vals["mxy"]]),
-                "input": vals,
-            })
+            self._add_load(lc, f"loads[{i}]", i)
+        table = raw.get("loads_file")
+        if loads_file is not None:          # command line wins over the config
+            table = {**(table if isinstance(table, dict) else {}), "path": loads_file}
+        if table is not None:
+            if not isinstance(table, dict):
+                table = {"path": table}
+            check_keys(table, _LOADS_FILE, "loads_file")
+            if "path" not in table:
+                raise ConfigError("loads_file: missing 'path'")
+            path = Path(str(table["path"]))
+            if not path.is_absolute() and base_dir is not None and loads_file is None:
+                path = Path(base_dir) / path
+            panel = loads_panel if loads_panel is not None else table.get("panel", self.name)
+            rows, self.loads_source = loads_mod.load_cases(
+                path, panel=panel, units=table.get("units", "n_mm"))
+            start = len(self.loads)
+            for i, lc in enumerate(rows):
+                self._add_load(lc, f"{path.name}, load case '{lc['name']}'", start + i)
+        names = [lc["name"] for lc in self.loads]
+        if len(set(names)) != len(names):
+            dup = next(n for n in names if names.count(n) > 1)
+            raise ConfigError(f"loads: two load cases are named '{dup}'")
+        if (any(lc["delta_t"] for lc in self.loads) or self.thermal_given):
+            lacking = [m.name for m in self.materials.values() if not m.has_cte]
+            if lacking:
+                raise ConfigError(f"thermal: a temperature change is given but "
+                                  f"alpha1_per_c and alpha2_per_c are missing for "
+                                  f"{', '.join(lacking)}")
 
         # ---- criteria -----------------------------------------------------------
         crit = check_keys(raw.get("criteria") or {}, _CRITERIA, "criteria")
@@ -217,8 +280,77 @@ class ScreenSpec:
             raise ConfigError(f"material '{mat.name}' has no ply thickness; set "
                               f"`ply_thickness_mm`")
         self.materials[mat.name] = mat
-        self.plies.append(clt.Ply(angle_deg=angle, thickness=t, e1=mat.e1, e2=mat.e2,
-                                  g12=mat.g12, nu12=mat.nu12, material=mat.name))
+        self.ply_defs.append((angle, mat, t))
+        self.plies.append(_ply(angle, mat, t))
+
+    def _add_load(self, lc, where, index):
+        check_keys(lc, _LOAD, where)
+        ltype = str(lc.get("type", "limit")).lower()
+        if ltype not in ("limit", "ultimate"):
+            raise ConfigError(f"{where}.type: must be 'limit' or 'ultimate', got {ltype!r}")
+        vals = {k: number(lc.get(k, 0.0), f"{where}.{k}") for k in
+                ("nx", "ny", "nxy", "mx", "my", "mxy", "qx", "qy")}
+        condition = (str(lc["condition"]) if lc.get("condition") not in (None, "")
+                     else self.condition)
+        for mat in self.materials.values():
+            mat.at(condition, f"{where}.condition")
+        # temperature change from the stress-free state, most specific source first
+        delta_t = 0.0
+        if lc.get("delta_t_c") is not None:
+            delta_t = number(lc["delta_t_c"], f"{where}.delta_t_c", minimum=-1500,
+                             maximum=1500)
+        elif self.cure_temperature is not None:
+            temps = {m.at(condition).temperature_c for m in self.materials.values()}
+            temps.discard(None)
+            if len(temps) > 1:
+                raise ConfigError(f"{where}: the materials give different temperatures "
+                                  f"for condition '{condition}'; set delta_t_c on the "
+                                  f"load case")
+            if temps:
+                delta_t = round(temps.pop() - self.cure_temperature, 6)
+            elif self.service_temperature is not None:
+                delta_t = self.service_temperature - self.cure_temperature
+            else:
+                raise ConfigError(
+                    f"{where}: thermal.cure_temperature_c is set but there is no "
+                    f"service temperature: give thermal.service_temperature_c, a "
+                    f"temperature_c on the material condition, or delta_t_c on the "
+                    f"load case")
+        elif self.thermal_delta is not None:
+            delta_t = self.thermal_delta
+        self.loads.append({
+            "name": str(lc.get("name", f"LC{index + 1}")), "type": ltype,
+            # N/mm -> N/m ; N·mm/mm is numerically N·m/m
+            "N": np.array([vals["nx"], vals["ny"], vals["nxy"]]) * 1e3,
+            "M": np.array([vals["mx"], vals["my"], vals["mxy"]]),
+            "Q": np.array([vals["qx"], vals["qy"]]) * 1e3,
+            "condition": condition, "delta_t": float(delta_t),
+            "input": vals,
+        })
+
+    def state(self, condition):
+        """The laminate with the material data of one environmental condition."""
+        key = condition if condition is not None else ""
+        if key not in self._states:
+            self._states[key] = ConditionState(self, condition)
+        return self._states[key]
+
+    @property
+    def conditions_used(self):
+        seen = []
+        for c in [self.condition] + [lc["condition"] for lc in self.loads]:
+            if c not in seen:
+                seen.append(c)
+        return seen
+
+    def default_delta_t(self):
+        """Temperature change used for the laminate-level thermal summary."""
+        if self.thermal_delta is not None:
+            return self.thermal_delta
+        if self.cure_temperature is not None and self.service_temperature is not None:
+            return self.service_temperature - self.cure_temperature
+        deltas = [lc["delta_t"] for lc in self.loads if lc["delta_t"]]
+        return min(deltas, key=lambda d: -abs(d)) if deltas else 0.0
 
     def to_dict(self):
         return {
@@ -228,11 +360,22 @@ class ScreenSpec:
             "ply_thickness_mm": [round(p.thickness * 1e3, 6) for p in self.plies],
             "ply_material": [p.material for p in self.plies],
             "materials": {n: m.to_report() for n, m in self.materials.items()},
+            "materials_by_condition": {
+                c: {n: m.at(c).to_report() for n, m in self.materials.items()}
+                for c in self.conditions_used if c is not None} or None,
             "panel_mm": None if self.panel is None else
                         {"a": self.panel[0] * 1e3, "b": self.panel[1] * 1e3,
                          "edges": self.edges},
-            "loads": [{"name": lc["name"], "type": lc["type"], **lc["input"]}
+            "loads": [{"name": lc["name"], "type": lc["type"], **lc["input"],
+                       **({"condition": lc["condition"]} if lc["condition"] else {}),
+                       **({"delta_t_c": lc["delta_t"]} if lc["delta_t"] else {})}
                       for lc in self.loads],
+            "loads_file": self.loads_source,
+            "condition": self.condition,
+            "thermal": ({"cure_temperature_c": self.cure_temperature,
+                         "service_temperature_c": self.service_temperature,
+                         "delta_t_c": self.thermal_delta}
+                        if self.thermal_given else None),
             "criteria": {"failure": self.criterion, "factor_of_safety": self.fos,
                          "buckling_factor_of_safety": self.buckling_fos,
                          "strength_knockdown": self.knockdown,
@@ -245,9 +388,56 @@ class ScreenSpec:
         }
 
 
-def load_spec(path) -> ScreenSpec:
+def load_spec(path, loads_file=None, loads_panel=None) -> ScreenSpec:
     path = Path(path)
-    return ScreenSpec(load_yaml(path), default_name=path.stem, base_dir=path.parent)
+    return ScreenSpec(load_yaml(path), default_name=path.stem, base_dir=path.parent,
+                      loads_file=loads_file, loads_panel=loads_panel)
+
+
+def _ply(angle, mat: Material, thickness):
+    return clt.Ply(angle_deg=angle, thickness=thickness, e1=mat.e1, e2=mat.e2,
+                   g12=mat.g12, nu12=mat.nu12, material=mat.name,
+                   alpha1=mat.alpha1 or 0.0, alpha2=mat.alpha2 or 0.0)
+
+
+class ConditionState:
+    """Plies, stiffness and strengths for one environmental condition."""
+
+    def __init__(self, spec: ScreenSpec, condition):
+        self.condition = condition
+        self.mats = [mat.at(condition) for _, mat, _ in spec.ply_defs]
+        self.plies = [_ply(angle, m, t) for (angle, _, t), m in zip(spec.ply_defs, self.mats)]
+        self.A, self.B, self.D = clt.abd(self.plies)
+        self.strengths = [_strengths(m, spec.knockdown) if m.has_strengths else None
+                          for m in self.mats]
+        self.label = condition or next((m.condition for m in self.mats if m.condition), "")
+        # laminate strain cutoffs: the config's, else the lowest any ply material gives
+        if spec.design_strain is not None:
+            self.design_strain = dict(spec.design_strain)
+            self.design_strain_source = "config"
+        else:
+            merged = {}
+            for m in self.mats:
+                for mode, value in m.design_strain:
+                    merged[mode] = min(merged.get(mode, math.inf), value)
+            self.design_strain = merged or None
+            self.design_strain_source = "material data" if merged else None
+        self._thermal = None
+        self._panels = {}
+
+    def thermal_unit(self):
+        """Residual state per kelvin of temperature change: (ε0, κ, ply states)."""
+        if self._thermal is None:
+            n_t, m_t = clt.thermal_resultants(self.plies, 1.0)
+            eps0, kappa = clt.midplane_response(self.A, self.B, self.D, n_t, m_t)
+            self._thermal = (eps0, kappa, clt.ply_states(self.plies, eps0, kappa, 1.0))
+        return self._thermal
+
+    def panel(self, D_eff, a, b, edges):
+        key = (a, b, edges)
+        if key not in self._panels:
+            self._panels[key] = buck.Panel(D_eff, a, b, edges=edges)
+        return self._panels[key]
 
 
 # ---- helpers -----------------------------------------------------------------
@@ -276,11 +466,12 @@ def _strengths(mat: Material, knockdown):
     return failure.Strengths(mat.xt, mat.xc, mat.yt, mat.yc, mat.s12).scaled(knockdown)
 
 
-def laminate_summary(spec: ScreenSpec, A, B, D):
+def laminate_summary(spec: ScreenSpec, state: "ConditionState"):
+    A, B, D = state.A, state.B, state.D
     h = sum(p.thickness for p in spec.plies)
     ec = clt.engineering_constants(A, B, D, h)
     areal = sum(p.thickness * spec.materials[p.material].density for p in spec.plies)
-    return {
+    out = {
         "ply_count": len(spec.plies),
         "thickness_mm": round(h * 1e3, 6),
         "stacking_sequence": describe([p.angle_deg for p in spec.plies]),
@@ -297,6 +488,9 @@ def laminate_summary(spec: ScreenSpec, A, B, D):
         "B_N": B.round(6).tolist(),
         "D_N_mm": (D * 1e3).round(3).tolist(),
     }
+    if state.label:
+        out["condition"] = state.label
+    return out
 
 
 def _mode_class(stress_12, strengths):
@@ -308,42 +502,138 @@ def _mode_class(stress_12, strengths):
     return "fiber" if fiber >= matrix else "matrix"
 
 
-def strength_check(spec: ScreenSpec, A, B, D):
+def _limit_reasons(entries, check):
+    """Reasons for one check, worst margin first, cut off after a few."""
+    entries = sorted(entries, key=lambda e: e[0])
+    texts = [text for _, text in entries]
+    if len(texts) > MAX_REASONS_PER_CHECK + 1:
+        rest = len(texts) - MAX_REASONS_PER_CHECK
+        texts = texts[:MAX_REASONS_PER_CHECK] + [
+            f"{check}: {rest} more load cases also fail or are marginal on this check "
+            f"(the lowest margins are listed above; all are in the report)"]
+    return texts
+
+
+def _governing(cases):
+    with_margin = [c for c in cases if c.get("margin_of_safety") is not None]
+    if not with_margin:
+        return None
+    worst = min(with_margin, key=lambda c: c["margin_of_safety"])
+    return {"name": worst["name"], "margin_of_safety": worst["margin_of_safety"],
+            "status": worst["status"]}
+
+
+def thermal_summary(spec: ScreenSpec):
+    """What temperature alone does to the laminate: its expansion coefficients,
+    and for every (condition, temperature change) in use the residual stress as a
+    fraction of first-ply strength and the curvature of an unsymmetric stack."""
+    base = spec.state(spec.condition)
+    eps0, _, _ = base.thermal_unit()
+    out = {
+        "laminate_cte_per_c": {"x": float(eps0[0]), "y": float(eps0[1]),
+                               "xy": float(eps0[2])},
+        "note": "laminate coefficients of thermal expansion are the midplane strains "
+                "of the free laminate per degree",
+    }
+    pairs = []
+    for lc in spec.loads:
+        if lc["delta_t"] and (lc["condition"], lc["delta_t"]) not in pairs:
+            pairs.append((lc["condition"], lc["delta_t"]))
+    if not pairs and spec.default_delta_t():
+        pairs.append((spec.condition, spec.default_delta_t()))
+    cases = []
+    for condition, delta_t in pairs:
+        state = spec.state(condition)
+        _, kappa, unit_states = state.thermal_unit()
+        usage, where = 0.0, None
+        for st in unit_states:
+            strengths = state.strengths[st["ply"] - 1]
+            if strengths is None:
+                continue
+            ply = state.plies[st["ply"] - 1]
+            index, mode = failure._index(spec.criterion,
+                                         tuple(st["stress_12"] * delta_t), strengths, ply)
+            if index > usage:
+                usage, where = index, (st, mode)
+        curvature = kappa * delta_t
+        case = {"condition": condition or state.label or None, "delta_t_c": delta_t,
+                "residual_curvature_per_m": [round(float(v), 6) + 0.0 for v in curvature],
+                "residual_strength_usage": round(usage, 4) if where is not None else None}
+        if where is not None:
+            st, mode = where
+            case["residual_critical"] = {
+                "ply": st["ply"], "angle_deg": st["angle_deg"], "mode": mode,
+                "stress_12_mpa": [round(float(v) * delta_t / 1e6, 3) + 0.0
+                                  for v in st["stress_12"]]}
+        if spec.panel is not None and np.abs(curvature).max() * max(spec.panel) > 1e-6:
+            a, b = spec.panel
+            bow = (abs(curvature[0]) * a * a + abs(curvature[1]) * b * b) / 8.0 \
+                + abs(curvature[2]) * a * b / 8.0
+            case["warp_estimate_mm"] = round(float(bow) * 1e3, 3)
+        cases.append(case)
+    if cases:
+        out["residual"] = cases
+    return out
+
+
+def strength_check(spec: ScreenSpec):
     """First-ply failure for every load case.
 
     Two numbers are reported per case: the strength ratio by the selected
     criterion (first failure of any kind), and the fiber strength ratio (first
     fiber-direction failure by maximum stress, from the same linear analysis
-    with no stiffness loss after matrix cracking)."""
-    cases, statuses, reasons = [], [], []
+    with no stiffness loss after matrix cracking).
+
+    With a temperature change the residual stress is held fixed and the ratio
+    is the factor on the applied load alone."""
+    cases, statuses, entries = [], [], []
     for lc in spec.loads:
+        state = spec.state(lc["condition"])
         fos = spec.fos if lc["type"] == "limit" else 1.0
-        eps0, kappa = clt.midplane_response(A, B, D, lc["N"], lc["M"])
-        states = clt.ply_states(spec.plies, eps0, kappa)
-        best = {c: (math.inf, None, None, None) for c in failure.CRITERIA}
+        eps0, kappa = clt.midplane_response(state.A, state.B, state.D, lc["N"], lc["M"])
+        states = clt.ply_states(state.plies, eps0, kappa)
+        delta_t = lc["delta_t"]
+        residual = state.thermal_unit()[2] if delta_t else None
+        best = {c: (math.inf, None, None, None, None) for c in failure.CRITERIA}
         fiber_ratio = math.inf
-        for st in states:
-            ply = spec.plies[st["ply"] - 1]
-            strengths = _strengths(spec.materials[ply.material], spec.knockdown)
+        for k, st in enumerate(states):
+            ply = state.plies[st["ply"] - 1]
+            strengths = state.strengths[st["ply"] - 1]
+            res = (tuple(float(v) * delta_t for v in residual[k]["stress_12"])
+                   if residual is not None else None)
             for c in failure.CRITERIA:
-                ratio, mode = failure.strength_ratio(c, st, strengths, ply)
+                if res is None:
+                    ratio, mode = failure.strength_ratio(c, st, strengths, ply)
+                else:
+                    ratio, mode = failure.preloaded_ratio(c, res, st["stress_12"],
+                                                          strengths, ply)
                 if ratio < best[c][0]:
-                    best[c] = (ratio, mode, st, strengths)
+                    best[c] = (ratio, mode, st, strengths, res)
             s1 = float(st["stress_12"][0])
+            r1 = res[0] if res is not None else 0.0
             if s1 > 0:
-                fiber_ratio = min(fiber_ratio, strengths.xt / s1)
+                fiber_ratio = min(fiber_ratio, max(0.0, (strengths.xt - r1) / s1))
             elif s1 < 0:
-                fiber_ratio = min(fiber_ratio, strengths.xc / -s1)
-        ratio, mode, st, strengths = best[spec.criterion]
+                fiber_ratio = min(fiber_ratio, max(0.0, (strengths.xc + r1) / -s1))
+        ratio, mode, st, strengths, res = best[spec.criterion]
+        entry = {"name": lc["name"], "type": lc["type"]}
+        if lc["condition"]:
+            entry["condition"] = lc["condition"]
+        if delta_t:
+            entry["delta_t_c"] = delta_t
         if math.isinf(ratio):
-            cases.append({"name": lc["name"], "type": lc["type"], "status": "pass",
-                          "strength_ratio": None, "margin_of_safety": None,
-                          "note": "no stress in any ply for this load case"})
+            entry.update(status="pass", strength_ratio=None, margin_of_safety=None,
+                         note="no stress in any ply for this load case")
+            cases.append(entry)
             statuses.append("pass")
             continue
         ms = ratio / fos - 1.0
         fiber_ms = fiber_ratio / fos - 1.0
-        mode_class = _mode_class(st["stress_12"], strengths)
+        at_failure = np.asarray(st["stress_12"], dtype=float) * ratio
+        if res is not None:
+            at_failure = at_failure + np.asarray(res)
+        mode_class = _mode_class(at_failure if ratio > 0 else
+                                 (res if res is not None else st["stress_12"]), strengths)
         status = _margin_status(ms, spec.marginal_margin)
         downgraded = False
         if (status == "fail" and mode_class == "matrix" and fiber_ms >= 0
@@ -354,8 +644,10 @@ def strength_check(spec: ScreenSpec, A, B, D):
                     "location": st["location"], "mode": mode, "mode_class": mode_class,
                     "stress_12_mpa": [round(float(v) / 1e6, 3) for v in st["stress_12"]],
                     "strain_12_microstrain": [round(float(v) * 1e6, 1) for v in st["strain_12"]]}
-        cases.append({
-            "name": lc["name"], "type": lc["type"], "status": status,
+        if res is not None:
+            crit_ply["residual_stress_12_mpa"] = [round(v / 1e6, 3) for v in res]
+        entry.update({
+            "status": status,
             "factor_of_safety": fos,
             "strength_ratio": _finite(ratio), "margin_of_safety": _finite(ms),
             "fiber_strength_ratio": _finite(fiber_ratio),
@@ -365,15 +657,22 @@ def strength_check(spec: ScreenSpec, A, B, D):
             "midplane_strain_microstrain": [round(float(v) * 1e6, 2) for v in eps0],
             "curvature_per_m": [round(float(v), 6) for v in kappa],
         })
+        cases.append(entry)
         if status != "pass":
             where = (f"critical ply {st['ply']} ({st['angle_deg']:g}°, {st['location']}), "
                      f"{mode}")
             numbers = (f"margin of safety {ms:+.2f} (strength ratio {ratio:.2f} against "
                        f"a factor of {fos:g})")
             crit = spec.criterion.replace("_", "-")
-            if downgraded:
-                reasons.append(
-                    f"strength: load case '{lc['name']}' reaches first-ply failure by "
+            tag = f" [{lc['condition']}]" if lc["condition"] else ""
+            if res is not None and ratio == 0:
+                text = (f"strength: load case '{lc['name']}'{tag}: the residual stress "
+                        f"from the {delta_t:+g} °C temperature change alone reaches "
+                        f"first-ply failure by {crit} ({where}), before any load is "
+                        f"applied")
+            elif downgraded:
+                text = (
+                    f"strength: load case '{lc['name']}'{tag} reaches first-ply failure by "
                     f"{crit} in a matrix-dominated mode: {numbers}; {where}. The fibers "
                     f"keep a margin of {fiber_ms:+.2f}, and this config sets "
                     f"matrix_failure: marginal, so matrix cracking is flagged rather "
@@ -385,19 +684,28 @@ def strength_check(spec: ScreenSpec, A, B, D):
                     extra = (f". This is a matrix-dominated mode (onset of matrix "
                              f"cracking, not rupture): the fibers keep a margin of "
                              f"{fiber_ms:+.2f}")
-                reasons.append(f"strength: load case '{lc['name']}' {verb} first-ply "
-                               f"failure by {crit}: {numbers}; {where}{extra}")
+                text = (f"strength: load case '{lc['name']}'{tag} {verb} first-ply "
+                        f"failure by {crit}: {numbers}; {where}{extra}")
+            entries.append((ms, text))
     return {"status": _worst_status(statuses), "criterion": spec.criterion,
             "strength_knockdown": spec.knockdown, "matrix_failure": spec.matrix_failure,
-            "load_cases": cases}, reasons
+            "load_case_count": len(cases), "governing": _governing(cases),
+            "load_cases": cases}, _limit_reasons(entries, "strength")
 
 
-def design_strain_check(spec: ScreenSpec, A, B, D):
+def design_strain_check(spec: ScreenSpec):
+    """Laminate strain cutoffs (notched and damage-tolerance design values).
+
+    Returns None when no load case has a cutoff to check against."""
     h = sum(p.thickness for p in spec.plies)
-    cases, statuses, reasons = [], [], []
+    cases, statuses, entries, sources = [], [], [], set()
     for lc in spec.loads:
+        state = spec.state(lc["condition"])
+        if not state.design_strain:
+            continue
+        sources.add(state.design_strain_source)
         fos = spec.fos if lc["type"] == "limit" else 1.0
-        eps0, kappa = clt.midplane_response(A, B, D, lc["N"], lc["M"])
+        eps0, kappa = clt.midplane_response(state.A, state.B, state.D, lc["N"], lc["M"])
         worst = {"tension": 0.0, "compression": 0.0, "shear": 0.0}
         for z in (-h / 2, 0.0, h / 2):
             e_max, e_min, g_max = clt.principal_strains(eps0 + z * kappa)
@@ -405,35 +713,43 @@ def design_strain_check(spec: ScreenSpec, A, B, D):
             worst["compression"] = max(worst["compression"], -e_min)
             worst["shear"] = max(worst["shear"], g_max)
         margins = {}
-        for mode, allow in spec.design_strain.items():
+        for mode, allow in state.design_strain.items():
             applied = worst[mode] * fos
             margins[mode] = math.inf if applied <= 0 else allow / applied - 1.0
         mode = min(margins, key=margins.get)
         ms = margins[mode]
         status = "pass" if math.isinf(ms) else _margin_status(ms, spec.marginal_margin)
         statuses.append(status)
-        cases.append({"name": lc["name"], "status": status, "governing": mode,
-                      "margin_of_safety": _finite(ms),
-                      "applied_microstrain": {k: round(v * fos * 1e6, 1)
-                                              for k, v in worst.items()},
-                      "allowable_microstrain": {k: v * 1e6
-                                                for k, v in spec.design_strain.items()}})
+        entry = {"name": lc["name"], "status": status, "governing": mode,
+                 "margin_of_safety": _finite(ms),
+                 "applied_microstrain": {k: round(v * fos * 1e6, 1)
+                                         for k, v in worst.items()},
+                 "allowable_microstrain": {k: round(v * 1e6, 1)
+                                           for k, v in state.design_strain.items()}}
+        if lc["condition"]:
+            entry["condition"] = lc["condition"]
+        cases.append(entry)
         if status != "pass":
-            reasons.append(
-                f"design strain: load case '{lc['name']}' "
+            tag = f" [{lc['condition']}]" if lc["condition"] else ""
+            entries.append((ms, (
+                f"design strain: load case '{lc['name']}'{tag} "
                 f"{'exceeds' if status == 'fail' else 'is close to'} the {mode} strain "
                 f"cutoff: {worst[mode] * fos * 1e6:.0f} against "
-                f"{spec.design_strain[mode] * 1e6:.0f} microstrain "
-                f"(margin {ms:+.2f})")
-    return {"status": _worst_status(statuses), "load_cases": cases}, reasons
+                f"{state.design_strain[mode] * 1e6:.0f} microstrain "
+                f"(margin {ms:+.2f})")))
+    if not cases:
+        return None, []
+    return {"status": _worst_status(statuses), "source": " and ".join(sorted(sources)),
+            "load_case_count": len(cases), "governing": _governing(cases),
+            "load_cases": cases}, _limit_reasons(entries, "design strain")
 
 
-def buckling_check(spec: ScreenSpec, A, B, D, symmetric):
+def buckling_check(spec: ScreenSpec, symmetric):
     """Returns (check dict, reasons, envelope findings)."""
     a, b = spec.panel
     h = sum(p.thickness for p in spec.plies)
     span_thickness = min(a, b) / h
-    findings, reasons = [], []
+    findings, entries = [], []
     check = {"span_to_thickness": round(span_thickness, 2),
              "edges": spec.edges, "edges_description": buck.EDGE_LABELS[spec.edges],
              "method": "Rayleigh-Ritz, classical plate theory"}
@@ -453,7 +769,7 @@ def buckling_check(spec: ScreenSpec, A, B, D, symmetric):
         findings.append({"severity": "marginal", "check": "buckling_thin_plate",
                          "message": msg})
         check.update(status="not_evaluated", note=msg)
-        return check, reasons, findings
+        return check, [], findings
     statuses = []
     if span_thickness < SPAN_THICKNESS_OK:
         msg = (f"panel span-to-thickness ratio is {span_thickness:.1f}, below "
@@ -463,24 +779,39 @@ def buckling_check(spec: ScreenSpec, A, B, D, symmetric):
                f"buckling margins are optimistic")
         findings.append({"severity": "marginal", "check": "buckling_thin_plate",
                          "message": msg})
-    D_eff = D
     if not symmetric:
-        D_eff = D - B @ np.linalg.solve(A, B)
         msg = ("the laminate is not symmetric: buckling uses the reduced bending "
                "stiffness D - B A^-1 B, an approximation that ignores the "
                "prebuckling bending an unsymmetric laminate undergoes")
         findings.append({"severity": "marginal", "check": "buckling_unsymmetric",
                          "message": msg})
         check["bending_stiffness"] = "reduced (D - B A^-1 B)"
+
+    def bending(state):
+        return state.D if symmetric else state.D - state.B @ np.linalg.solve(state.A, state.B)
+
+    D_eff = bending(spec.state(spec.condition))
     gamma = float(D_eff[0, 2] / (D_eff[0, 0] ** 3 * D_eff[1, 1]) ** 0.25)
     delta = float(D_eff[1, 2] / (D_eff[0, 0] * D_eff[1, 1] ** 3) ** 0.25)
     check["bend_twist_parameters"] = {"gamma": round(gamma, 4), "delta": round(delta, 4)}
     cases = []
+    thermal_noted = False
     for lc in spec.loads:
+        state = spec.state(lc["condition"])
         fos = spec.buckling_fos if lc["type"] == "limit" else 1.0
         nx, ny, nxy = (float(v) for v in lc["N"])
-        lam = buck.buckling_factor(D_eff, a, b, nx, ny, nxy, edges=spec.edges)
+        lam = state.panel(bending(state), a, b, spec.edges).factor(nx, ny, nxy)
         entry = {"name": lc["name"], "type": lc["type"], "factor_of_safety": fos}
+        if lc["condition"]:
+            entry["condition"] = lc["condition"]
+        if lc["delta_t"] and not thermal_noted:
+            thermal_noted = True
+            findings.append({
+                "severity": "info", "check": "buckling_thermal",
+                "message": "the buckling check takes the panel as free to expand: a "
+                           "uniform temperature change then adds no in-plane load. A "
+                           "panel restrained by cooler or stiffer structure sees "
+                           "thermal compression that is not included here"})
         if math.isinf(lam):
             entry.update(status="pass", load_factor=None, margin_of_safety=None,
                          note="no compressive or shear in-plane load: cannot buckle")
@@ -494,14 +825,16 @@ def buckling_check(spec: ScreenSpec, A, B, D, symmetric):
             if np.any(lc["M"] != 0):
                 entry["note"] = "applied moments are ignored by the buckling check"
             if status != "pass":
-                reasons.append(
-                    f"buckling: load case '{lc['name']}' "
+                tag = f" [{lc['condition']}]" if lc["condition"] else ""
+                entries.append((ms, (
+                    f"buckling: load case '{lc['name']}'{tag} "
                     f"{'buckles' if status == 'fail' else 'has a thin buckling margin'}"
                     f": the panel buckles at {lam:.2f}x the applied load against a "
-                    f"factor of {fos:g} (margin of safety {ms:+.2f})")
+                    f"factor of {fos:g} (margin of safety {ms:+.2f})")))
         cases.append(entry)
-    check.update(status=_worst_status(statuses), load_cases=cases)
-    return check, reasons, findings
+    check.update(status=_worst_status(statuses), load_case_count=len(cases),
+                 governing=_governing(cases), load_cases=cases)
+    return check, _limit_reasons(entries, "buckling"), findings
 
 
 def evaluate(spec: ScreenSpec, config_path=None):
@@ -511,17 +844,20 @@ def evaluate(spec: ScreenSpec, config_path=None):
 
     # ---- envelope: material sanity ------------------------------------------
     reject = False
-    for mat in spec.materials.values():
-        nu21 = mat.nu12 * mat.e2 / mat.e1
-        if 1.0 - mat.nu12 * nu21 <= 0:
-            findings.append({"severity": "reject", "check": "material",
-                             "message": f"material '{mat.name}' is non-physical: "
-                                        f"1 - nu12*nu21 = {1.0 - mat.nu12 * nu21:g} <= 0"})
-            reject = True
-        elif mat.e2 > mat.e1:
-            findings.append({"severity": "info", "check": "material",
-                             "message": f"material '{mat.name}' has E2 > E1; check "
-                                        f"that direction 1 is the fiber direction"})
+    for base in spec.materials.values():
+        for cond in spec.conditions_used:
+            mat = base.at(cond)
+            label = f"material '{mat.name}'" + (f" ({cond})" if cond else "")
+            nu21 = mat.nu12 * mat.e2 / mat.e1
+            if 1.0 - mat.nu12 * nu21 <= 0:
+                findings.append({"severity": "reject", "check": "material",
+                                 "message": f"{label} is non-physical: "
+                                            f"1 - nu12*nu21 = {1.0 - mat.nu12 * nu21:g} <= 0"})
+                reject = True
+            elif mat.e2 > mat.e1:
+                findings.append({"severity": "info", "check": "material",
+                                 "message": f"{label} has E2 > E1; check "
+                                            f"that direction 1 is the fiber direction"})
     if reject:
         report["envelope"] = {"status": "reject", "findings": findings}
         report["checks"] = {}
@@ -530,8 +866,14 @@ def evaluate(spec: ScreenSpec, config_path=None):
         report["exit_code"] = EXIT_CODES[OUT_OF_ENVELOPE]
         return report
 
-    A, B, D = clt.abd(spec.plies)
-    report["laminate"] = laminate_summary(spec, A, B, D)
+    state = spec.state(spec.condition)
+    A, B, D = state.A, state.B, state.D
+    report["laminate"] = laminate_summary(spec, state)
+    others = [c for c in spec.conditions_used if c != spec.condition]
+    if others:
+        report["laminate"]["by_condition"] = {
+            (c or "base"): laminate_summary(spec, spec.state(c))["engineering_constants"]
+            for c in others}
     checks = {}
 
     # ---- design rules ---------------------------------------------------------
@@ -548,9 +890,42 @@ def evaluate(spec: ScreenSpec, config_path=None):
         h = sum(p.thickness for p in spec.plies)
         symmetric = bool(np.abs(B).max() <= 1e-9 * np.abs(A).max() * h)
 
+    # ---- temperature ------------------------------------------------------------
+    if all(m.has_cte for m in spec.materials.values()):
+        thermal = thermal_summary(spec)
+        report["laminate"]["thermal"] = thermal
+        cases = thermal.get("residual") or []
+        rated = [c for c in cases if c["residual_strength_usage"]]
+        if rated:
+            worst = max(rated, key=lambda c: c["residual_strength_usage"])
+            crit = worst["residual_critical"]
+            tag = f" with {worst['condition']} properties" if worst["condition"] else ""
+            findings.append({
+                "severity": "info", "check": "residual_stress",
+                "message": f"a temperature change of {worst['delta_t_c']:+g} °C from the "
+                           f"stress-free state{tag} uses "
+                           f"{worst['residual_strength_usage'] * 100:.0f}% of first-ply "
+                           f"strength before any load is applied (ply {crit['ply']}, "
+                           f"{crit['angle_deg']:g}°, {crit['mode']}). This is a linear "
+                           f"thermoelastic estimate from the stated stress-free "
+                           f"temperature with unidirectional strengths: stress "
+                           f"relaxation, moisture and the higher in-situ strength of "
+                           f"embedded plies all make the real state less severe"})
+        warped = [c for c in cases if c.get("warp_estimate_mm")]
+        if warped:
+            worst = max(warped, key=lambda c: c["warp_estimate_mm"])
+            findings.append({
+                "severity": "info", "check": "warp",
+                "message": f"the laminate is not symmetric, so a temperature change of "
+                           f"{worst['delta_t_c']:+g} °C curves it: about "
+                           f"{worst['warp_estimate_mm']:.1f} mm out of flat over the "
+                           f"panel by the small-deflection estimate. Thin unsymmetric "
+                           f"laminates actually snap to a cylindrical shape, so treat "
+                           f"this as an order of magnitude"})
+
     # ---- strength ---------------------------------------------------------------
     if spec.loads:
-        checks["strength"], rs = strength_check(spec, A, B, D)
+        checks["strength"], rs = strength_check(spec)
         statuses.append(checks["strength"]["status"])
         reasons += rs
         # only worth saying when the margin is thin enough for 7-8% to matter
@@ -566,9 +941,10 @@ def evaluate(spec: ScreenSpec, config_path=None):
                            "strength of two of three public IM7/8552 laminates by 7 to "
                            "8% (validation benchmark 'strength-vs-tests'): apply the "
                            "knockdown or design strain cutoff your stress group uses"})
-        if spec.design_strain:
-            checks["design_strain"], rs = design_strain_check(spec, A, B, D)
-            statuses.append(checks["design_strain"]["status"])
+        ds, rs = design_strain_check(spec)
+        if ds is not None:
+            checks["design_strain"] = ds
+            statuses.append(ds["status"])
             reasons += rs
     else:
         checks["strength"] = {"status": "not_evaluated",
@@ -581,7 +957,7 @@ def evaluate(spec: ScreenSpec, config_path=None):
 
     # ---- buckling ---------------------------------------------------------------
     if spec.panel and spec.loads:
-        checks["buckling"], rs, fs = buckling_check(spec, A, B, D, symmetric)
+        checks["buckling"], rs, fs = buckling_check(spec, symmetric)
         if checks["buckling"]["status"] != "not_evaluated":
             statuses.append(checks["buckling"]["status"])
         reasons += rs
@@ -615,10 +991,12 @@ def evaluate(spec: ScreenSpec, config_path=None):
         if spec.loads:
             done.append(f"first-ply failure ({spec.criterion.replace('_', '-')}) for "
                         f"{len(spec.loads)} load case(s)")
-            if spec.design_strain:
+            if "design_strain" in checks:
                 done.append("design strain cutoffs")
             if checks.get("buckling", {}).get("status") == "pass":
                 done.append("panel buckling")
+            if any(lc["delta_t"] for lc in spec.loads):
+                done.append("with thermal residual stress")
         reasons = ["all checks passed: " + ", ".join(done)]
     report["verdict"] = verdict
     report["reasons"] = reasons
