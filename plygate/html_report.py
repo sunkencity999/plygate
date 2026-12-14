@@ -50,6 +50,20 @@ code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font
 .kv{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;font-size:14px}
 .kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere}
 footer{color:var(--muted);font-size:13px;margin-top:34px;border-top:1px solid var(--line);padding-top:12px}
+.plymap{--a0:#257de0;--a45:#f47230;--a90:#00b894;--aother:#8a949e}
+@media (prefers-color-scheme:dark){.plymap{--a0:#338ced;--a45:#e76624;--a90:#00a888;--aother:#7d8894}}
+.plymap table{width:auto;border-collapse:separate;border-spacing:2px 2px;font-size:12px}
+.plymap th,.plymap td{border:0;padding:0 6px;text-transform:none;letter-spacing:0}
+.plymap thead th{color:var(--ink);font-weight:600;text-align:center;padding-bottom:4px}
+.plymap td.lab{color:var(--ink);white-space:nowrap;padding-right:10px;font-variant-numeric:tabular-nums}
+.plymap td.lab .note{font-size:12px;margin:0}
+.plymap td.cell{min-width:54px;height:13px;border-radius:3px;padding:0}
+.plymap td.gone{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.plymap td.a0{background:var(--a0)}.plymap td.a45{background:var(--a45)}
+.plymap td.a90{background:var(--a90)}.plymap td.aother{background:var(--aother)}
+.plymap tr:hover td.lab{font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;margin:6px 0 10px;color:var(--ink)}
+.legend span.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 """
 
 
@@ -325,6 +339,113 @@ def _case_name(c):
                              if extra else "")
 
 
+def _angle_class(angle):
+    a = abs(float(angle))
+    if a < 1e-6:
+        return "a0"
+    if abs(a - 45.0) < 1e-6:
+        return "a45"
+    if abs(a - 90.0) < 1e-6:
+        return "a90"
+    return "aother"
+
+
+def _ply_map(rows, zones):
+    """The plies of every zone side by side, top ply first: a filled cell where
+    the ply is in the zone, an outline where it has been dropped."""
+    used = {_angle_class(r["angle_deg"]) for r in rows}
+    legend = "".join(
+        f"<span><span class='sw' style='background:var(--{cls})'></span>{label}</span>"
+        for cls, label in (("a0", "0°"), ("a45", "±45°"), ("a90", "90°"),
+                           ("aother", "other angles")) if cls in used)
+    legend += ("<span><span class='sw' style='box-shadow:inset 0 0 0 1px var(--line)'>"
+               "</span>not in this zone</span>")
+    head = "<th></th>" + "".join(f"<th>{esc(z)}</th>" for z in zones)
+    body = []
+    for r in reversed(rows):
+        name = f" <span class='note'>{esc(r['label'])}</span>" if r.get("label") else ""
+        cells = "".join(
+            (f"<td class='cell {_angle_class(r['angle_deg'])}' "
+             f"title='{esc(z)}: ply at {r['angle_deg']:g}°'></td>") if r["present"].get(z)
+            else f"<td class='cell gone' title='{esc(z)}: not present'></td>" for z in zones)
+        body.append(f"<tr><td class='lab'>{r['ply']} · {r['angle_deg']:g}°{name}</td>"
+                    f"{cells}</tr>")
+    return (f"<div class='plymap'><div class='legend'>{legend}</div><div class='tablewrap'>"
+            f"<table><thead><tr>{head}</tr></thead><tbody>{''.join(body)}</tbody></table>"
+            f"</div></div>")
+
+
+def _zone_sections(r):
+    out = []
+    zones = r.get("zones") or []
+    if zones:
+        rows = []
+        for z in zones:
+            found = z.get("layup_rule_findings") or []
+            rules = ("none" if not found else
+                     ", ".join(esc(f["id"].replace("_", " ")) for f in found))
+            rows.append((esc(z["name"]), f"<span class='num'>{z['ply_count']}</span>",
+                         "—" if z.get("thickness_mm") is None
+                         else f"<span class='num'>{z['thickness_mm']:g}</span>",
+                         f"<span class='mono'>{esc(z['stacking_sequence'])}</span>",
+                         "yes" if z["symmetric"] else "no", "yes" if z["balanced"] else "no",
+                         f"<span class='num'>{z['nuxy']:.3f}</span>", rules))
+        out.append("<h2>Zones</h2>"
+                   + _table(["Zone", "Plies", "Thickness, mm", "Stacking sequence",
+                             "Symmetric", "Balanced", "Poisson's ratio",
+                             "Layup rule findings"], rows)
+                   + "<p class='note'>Layup rule findings are listed for information; "
+                     "screen each zone with <code>plygate screen</code> for its own "
+                     "verdict.</p>")
+    transitions = r.get("transitions") or []
+    if transitions:
+        ids = []
+        for t in transitions:
+            for rule in t["rules"]:
+                if rule["id"] not in ids:
+                    ids.append(rule["id"])
+        rows = []
+        for t in transitions:
+            by_id = {rule["id"]: rule for rule in t["rules"]}
+            cells = tuple(_chip(by_id[i]["status"]) if i in by_id else "—" for i in ids)
+            rows.append((f"{esc(t['between'][0])} → {esc(t['between'][1])}",
+                         _chip(t["status"]),
+                         f"<span class='num'>{t['plies_dropped']}</span>") + cells)
+        short = {"continuity": "Continuity", "surface_plies": "Surface",
+                 "adjacent_drops": "Adjacent", "angle_pairs": "Pairs",
+                 "symmetry": "Symmetry", "poisson_mismatch": "Poisson", "taper": "Length"}
+        out.append("<h2>Zone boundaries</h2>"
+                   + _table(["Boundary", "Result", "Dropped"]
+                            + [short.get(i, i) for i in ids], rows))
+        detail = []
+        for t in transitions:
+            items = "".join(
+                f"<li>{_chip(rule['status'])} <strong>{esc(rule['id'].replace('_', ' '))}"
+                f"</strong>: {esc(rule['message'])} <span class='note'>"
+                f"[{esc(rule['source'])}]</span></li>" for rule in t["rules"])
+            dropped = ", ".join(esc(d["label"]) for d in t["dropped"]) or "none"
+            extra = f" · {esc(t['note'])}" if t.get("note") else ""
+            detail.append(
+                f"<details{' open' if t['status'] != 'pass' else ''}><summary>"
+                f"{esc(t['between'][0])} → {esc(t['between'][1])} {_chip(t['status'])}"
+                f"</summary><p class='note'>Thicker zone: {esc(t['thicker'])}. Dropped "
+                f"toward {esc(t['thinner'])}: {dropped}. Plies matched by "
+                f"{esc(t['matched_by'])}{extra}.</p><ul class='reasons'>{items}</ul>"
+                f"</details>")
+        out.append("<div class='card'>" + "".join(detail) + "</div>")
+    if r.get("ply_map"):
+        out.append("<h2>Ply map</h2><p class='note'>Every ply of every zone, top ply "
+                   "first. A filled cell means the ply is in that zone; an outline means "
+                   "it is not. The row label gives the ply's number in the combined stack "
+                   "and its angle.</p>"
+                   + _ply_map(r["ply_map"], [z["name"] for z in zones]))
+    if r.get("not_covered"):
+        items = "".join(f"<li>{esc(x)}</li>" for x in r["not_covered"])
+        out.append(f"<h2>Not covered by this check</h2><div class='card'>"
+                   f"<ul class='reasons'>{items}</ul></div>")
+    return out
+
+
 def _drape_sections(r, out_dir):
     out = []
     checks = r.get("checks", {})
@@ -369,8 +490,8 @@ def _drape_sections(r, out_dir):
 def render_html(report: dict, out_dir=None) -> str:
     out_dir = Path(out_dir) if out_dir else None
     verdict = report.get("verdict", "ERROR")
-    kind = {"design_screen": "Design screen", "drape_preview": "Drape preview"}.get(
-        report.get("kind"), "Screening")
+    kind = {"design_screen": "Design screen", "drape_preview": "Drape preview",
+            "zone_check": "Zone check"}.get(report.get("kind"), "Screening")
     parts = [
         f"<h1>{esc(report.get('config_name', ''))}</h1>",
         f"<p class='sub'>{kind} · PlyGate screening report</p>",
@@ -386,9 +507,13 @@ def render_html(report: dict, out_dir=None) -> str:
     if findings:
         rows = [(_chip({"reject": "fail"}.get(f["severity"], f["severity"])),
                  esc(f["check"].replace("_", " ")), esc(f["message"])) for f in findings]
-        parts.append("<h2>Envelope findings</h2>" + _table(["Severity", "Check", "Finding"], rows))
+        parts.append(("<h2>Notes</h2>" if report.get("kind") == "zone_check"
+                      else "<h2>Envelope findings</h2>")
+                     + _table(["Severity", "Check", "Finding"], rows))
     if report.get("kind") == "design_screen":
         parts += _screen_sections(report)
+    elif report.get("kind") == "zone_check":
+        parts += _zone_sections(report)
     elif report.get("kind") == "drape_preview":
         parts += _drape_sections(report, out_dir or Path("."))
     prov = report.get("provenance", {})

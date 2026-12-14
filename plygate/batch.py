@@ -88,6 +88,11 @@ def _headline(report):
         if flagged:
             bits.append("rules: " + ", ".join(flagged))
         return "; ".join(bits)
+    if report.get("kind") == "zone_check":
+        t = checks.get("transitions") or {}
+        bits = [f"{t.get('count', 0)} boundaries"]
+        bits += [f"{t[k]} {k}" for k in ("fail", "marginal") if t.get(k)]
+        return ", ".join(bits)
     if report.get("kind") == "drape_preview":
         bits = []
         gap = checks.get("interlayer_gap")
@@ -136,6 +141,11 @@ def run_batch(paths, out, html_reports=True, render=True, weights=None, html=Non
                                     loads_file=loads_file, loads_panel=panel,
                                     run_name=None if panel is None else
                                     f"{load_yaml(f).get('name', f.stem)}@{panel}")
+            elif kind == "zones":
+                if panel not in (None, panels[0]):
+                    continue        # a zone check has no load table: run it once
+                from .zones import run_zones
+                report = run_zones(f, out, html=html_reports, quiet=True)
             else:
                 if panel not in (None, panels[0]):
                     continue        # a drape preview has no load table: run it once

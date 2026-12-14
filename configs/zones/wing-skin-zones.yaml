@@ -1,0 +1,26 @@
+# Zone check example: three zones of a wing skin, thickest at the root.
+#
+# Each zone is a laminate; `transitions` says which zones touch and, where it is
+# known, how long the ply drop-off region between them is.  The check works out
+# which plies are dropped at each boundary and holds that against the published
+# ply drop-off guidelines (continuity, surface plies, adjacent drops, angle
+# pairs, symmetry, Poisson's ratio mismatch, transition length).
+#
+#     plygate zones configs/zones/wing-skin-zones.yaml --out results/
+#
+# The same check runs on a ply table with zone columns (.csv) and on a Nastran
+# deck, where the zones are the PCOMP properties and the mesh says which touch.
+kind: zones
+name: wing-skin-zones
+material: IM7/8552
+zones:
+  root: "[45/-45/0_2/90/45/-45/90/0/90]s"    # 20 plies
+  mid:  "[45/-45/0/90/45/-45/0/90]s"         # 16 plies
+  tip:  "[45/-45/0/90/45/-45]s"              # 12 plies
+transitions:
+  - between: [root, mid]
+    length_mm: 40
+    direction: primary        # the drops run across the main load direction: 20:1
+  - between: [mid, tip]       # drops four neighbouring plies at the mid-plane,
+    length_mm: 20             # in a transition too short for four drop stations
+    direction: primary

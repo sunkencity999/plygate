@@ -1,0 +1,30 @@
+# Zone check example: a ply table with one column per zone.
+# A cell marked x means the ply is in that zone.  Rows run from the bottom ply up
+# (or give a sequence column).  Each row is one ply, so the check knows exactly
+# which plies end at each boundary.  Run:
+#     plygate zones configs/zones/skin-ply-table.csv --out results/
+ply,material,angle,thickness_mm,bay 1,bay 2,bay 3
+P01,IM7/8552,45,0.1829,x,x,x
+P02,IM7/8552,-45,0.1829,x,x,x
+P03,IM7/8552,0,0.1829,x,x,
+P04,IM7/8552,45,0.1829,x,,
+P05,IM7/8552,90,0.1829,x,x,x
+P06,IM7/8552,-45,0.1829,x,,
+P07,IM7/8552,0,0.1829,x,x,x
+P08,IM7/8552,90,0.1829,x,x,
+P09,IM7/8552,45,0.1829,x,x,x
+P10,IM7/8552,-45,0.1829,x,x,x
+P11,IM7/8552,0,0.1829,x,x,x
+P12,IM7/8552,90,0.1829,x,x,x
+P13,IM7/8552,90,0.1829,x,x,x
+P14,IM7/8552,0,0.1829,x,x,x
+P15,IM7/8552,-45,0.1829,x,x,x
+P16,IM7/8552,45,0.1829,x,x,x
+P17,IM7/8552,90,0.1829,x,x,
+P18,IM7/8552,0,0.1829,x,x,x
+P19,IM7/8552,-45,0.1829,x,,
+P20,IM7/8552,90,0.1829,x,x,x
+P21,IM7/8552,45,0.1829,x,,
+P22,IM7/8552,0,0.1829,x,x,
+P23,IM7/8552,-45,0.1829,x,x,x
+P24,IM7/8552,45,0.1829,x,x,x

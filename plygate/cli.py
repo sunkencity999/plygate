@@ -28,14 +28,14 @@ BANNER = (f"PlyGate {__version__} — laminate pre-screen "
 
 
 def detect_kind(path) -> str:
-    """'screen' or 'drape', from an explicit `kind:` or the keys present."""
+    """'screen', 'drape' or 'zones', from an explicit `kind:` or the keys present."""
     raw = load_yaml(path)
     kind = raw.get("kind")
-    if kind in ("screen", "drape"):
+    if kind in ("screen", "drape", "zones"):
         return kind
     if kind is not None:
-        raise ConfigError(f"{Path(path).name}: kind must be 'screen' or 'drape', "
-                          f"got {kind!r}")
+        raise ConfigError(f"{Path(path).name}: kind must be 'screen', 'drape' or "
+                          f"'zones', got {kind!r}")
     if "layup" in raw or "plies" in raw or "material" in raw:
         return "screen"
     if "laminate" in raw or "drape" in raw:
@@ -142,8 +142,11 @@ def run_any(config, out, **kw):
         return run_screen(config, out, html=kw.get("html", True), quiet=kw.get("quiet", False),
                           loads_file=kw.get("loads_file"), loads_panel=kw.get("loads_panel"))
     if kw.get("loads_file"):
-        raise ConfigError("--loads applies to design-screen configs; this is a drape "
-                          "preview config")
+        raise ConfigError("--loads applies to design-screen configs; this is a "
+                          f"{'zones' if kind == 'zones' else 'drape preview'} config")
+    if kind == "zones":
+        from .zones import run_zones
+        return run_zones(config, out, html=kw.get("html", True), quiet=kw.get("quiet", False))
     return run_drape(config, out, weights=kw.get("weights"), render=kw.get("render", True),
                      html=kw.get("html", True), quiet=kw.get("quiet", False))
 
@@ -352,6 +355,28 @@ def build_parser():
     x.add_argument("--condition", default=None,
                    help="write the material properties of this condition (e.g. ETW)")
 
+    z = sub.add_parser("zones", help="zone-to-zone rules: ply continuity and ply "
+                                     "drop-offs between adjacent laminates")
+    z.add_argument("file", type=Path, help="a zones config (kind: zones), a ply table "
+                                           "with zone columns (.csv), or a Nastran bulk "
+                                           "data file")
+    z.add_argument("--out", type=Path, default=Path("results"))
+    z.add_argument("--no-html", action="store_true")
+    z.add_argument("--adjacent", action="append", metavar="A:B",
+                   help="ply table or Nastran file: these two zones touch (repeatable). "
+                        "Default: consecutive columns of a table; shared element edges "
+                        "of a mesh")
+    z.add_argument("--material", default=None, metavar="NAME",
+                   help="ply table: PlyGate material for every ply")
+    z.add_argument("--units", choices=("si", "mm", "in"), default=None,
+                   help="Nastran file: its unit system, for thickness and transition "
+                        "lengths")
+    z.add_argument("--reverse", action="store_true",
+                   help="ply table: the first row is the top ply")
+    z.add_argument("--thickness-units", choices=("mm", "m", "in"), default="mm")
+    z.add_argument("--ply-thickness-mm", type=float, default=None, metavar="T")
+    z.add_argument("--column", action="append", metavar="ROLE=HEADER", default=[])
+
     c = sub.add_parser("cores", help="list the built-in sandwich core library")
     c.add_argument("name", nargs="?", help="show one core in full")
     c.add_argument("--file", type=Path, default=None, help="use another library file")
@@ -373,7 +398,7 @@ def _utf8_streams():
 def main(argv=None):
     _utf8_streams()
     args = build_parser().parse_args(argv)
-    if args.command in ("screen", "drape", "check"):
+    if args.command in ("screen", "drape", "check", "zones"):
         print(BANNER)
     try:
         if args.command == "screen":
@@ -404,14 +429,23 @@ def main(argv=None):
             return cmd_cores(args)
         if args.command == "f06-loads":
             return cmd_f06_loads(args)
+        columns = {}
+        for item in getattr(args, "column", None) or []:
+            role, sep, header = item.partition("=")
+            if not sep or not header:
+                raise ConfigError(f"--column: expected ROLE=HEADER, got '{item}'")
+            columns[role.strip().lower()] = header.strip()
+        if args.command == "zones":
+            from .zones import run_zones
+            options = {}
+            if args.file.suffix.lower() in (".csv", ".tsv", ".txt"):
+                options = dict(reverse=args.reverse, thickness_units=args.thickness_units,
+                               ply_thickness_mm=args.ply_thickness_mm, columns=columns)
+            return run_zones(args.file, args.out, material=args.material, units=args.units,
+                             adjacent=args.adjacent, html=not args.no_html,
+                             **options)["exit_code"]
         if args.command == "import-layup":
             from .laminate import exchange
-            columns = {}
-            for item in args.column:
-                role, sep, header = item.partition("=")
-                if not sep or not header:
-                    raise ConfigError(f"--column: expected ROLE=HEADER, got '{item}'")
-                columns[role.strip().lower()] = header.strip()
             exchange.run_import(args.file, out=args.out, units=args.units, pids=args.pid,
                                 zones=args.zone, material=args.material, name=args.name,
                                 list_only=args.list, reverse=args.reverse,
