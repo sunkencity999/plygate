@@ -1,0 +1,15 @@
+$
+$MAT8   MID     E1      E2      NU12    G12     G1,Z    G2,Z    RHO
+MAT8    1       7.8+6   2.6+6   .25     1.25+6  4.+3    20.+3   6.+3    +M10
+$       A1      A2      TREF    XT      XC      YT      YC      S
++M10    3.5-6   11.4-6  0.      150.+3  150.+3  4.+3    20.+3   6.+3
+$
+$PCOMP  PID     ZO      NSM     SB      F.T.    TREF    GE      LAM
+PCOMP   101                     1.+10   HILL    0.                      +P1A
+$       MID1    T1      THETA1  SOUTI   MID2    T2      THETA2  SOUT2
++P1A    1       1.      0.      YES     1       10.     +90.    YES     +P1B
++P1B    1       1.      0.      YES
+$ PARAM NOCOMPS 1 $ REQUIRED FOR LAMINA OUTPUT IN SOL61
+$ PARAM LSTRN   1 $ FOR LAMINA STRAINS RATHER THAN STRESSES
+PARAM,POST,-1
+ENDDATA

@@ -309,6 +309,49 @@ def build_parser():
     g.add_argument("--max-evaluations", type=int, default=4000, metavar="N",
                    help="most layups to screen (default 4000)")
 
+    i = sub.add_parser("import-layup", help="turn Nastran PCOMP/PCOMPG cards or a ply "
+                                            "table (CSV) into design-screen configs")
+    i.add_argument("file", type=Path, help="a Nastran bulk data file, or a ply table "
+                                           "saved as .csv")
+    i.add_argument("--out", type=Path, default=Path("imported"),
+                   help="folder for the configs (default: imported/)")
+    i.add_argument("--units", choices=("si", "mm", "in"), default=None,
+                   help="Nastran file: its unit system. si = m, Pa; mm = mm, MPa; "
+                        "in = in, psi")
+    i.add_argument("--pid", type=int, action="append", metavar="ID",
+                   help="Nastran file: import only this property (repeatable)")
+    i.add_argument("--zone", action="append", metavar="NAME",
+                   help="ply table: import only this zone column (repeatable)")
+    i.add_argument("--material", default=None, metavar="NAME",
+                   help="use this PlyGate material for every ply, in place of the "
+                        "file's own")
+    i.add_argument("--name", default=None, help="name for the config (single laminate)")
+    i.add_argument("--list", action="store_true", help="show what the file holds; write "
+                                                       "nothing")
+    i.add_argument("--reverse", action="store_true",
+                   help="ply table: the first row is the top ply, not the bottom")
+    i.add_argument("--thickness-units", choices=("mm", "m", "in"), default="mm",
+                   help="ply table: units of the thickness column (default mm)")
+    i.add_argument("--ply-thickness-mm", type=float, default=None, metavar="T",
+                   help="ply table: use this thickness for every ply")
+    i.add_argument("--column", action="append", metavar="ROLE=HEADER", default=[],
+                   help="ply table: name a column, e.g. --column angle='Fibre dir'. "
+                        "Roles: angle, material, thickness, ply, sequence")
+
+    x = sub.add_parser("export-layup", help="write a config's laminate as Nastran PCOMP "
+                                            "and MAT8 cards, or as a ply table")
+    x.add_argument("config", type=Path, help="design screen config YAML")
+    x.add_argument("--to", choices=("nastran", "csv"), default="nastran")
+    x.add_argument("--out", type=Path, default=None, help="file to write")
+    x.add_argument("--units", choices=("si", "mm", "in"), default="mm",
+                   help="unit system of the Nastran cards (default mm: mm, N, MPa)")
+    x.add_argument("--pid", type=int, default=1, help="property id (default 1)")
+    x.add_argument("--mid", type=int, default=1, help="first material id (default 1)")
+    x.add_argument("--large-field", action="store_true",
+                   help="16-character fields, for full precision")
+    x.add_argument("--condition", default=None,
+                   help="write the material properties of this condition (e.g. ETW)")
+
     c = sub.add_parser("cores", help="list the built-in sandwich core library")
     c.add_argument("name", nargs="?", help="show one core in full")
     c.add_argument("--file", type=Path, default=None, help="use another library file")
@@ -361,9 +404,31 @@ def main(argv=None):
             return cmd_cores(args)
         if args.command == "f06-loads":
             return cmd_f06_loads(args)
+        if args.command == "import-layup":
+            from .laminate import exchange
+            columns = {}
+            for item in args.column:
+                role, sep, header = item.partition("=")
+                if not sep or not header:
+                    raise ConfigError(f"--column: expected ROLE=HEADER, got '{item}'")
+                columns[role.strip().lower()] = header.strip()
+            exchange.run_import(args.file, out=args.out, units=args.units, pids=args.pid,
+                                zones=args.zone, material=args.material, name=args.name,
+                                list_only=args.list, reverse=args.reverse,
+                                thickness_units=args.thickness_units,
+                                ply_thickness_mm=args.ply_thickness_mm, columns=columns)
+            return 0
+        if args.command == "export-layup":
+            from .laminate import exchange
+            exchange.run_export(args.config, to=args.to, out=args.out, units=args.units,
+                                pid=args.pid, mid=args.mid, large=args.large_field,
+                                condition=args.condition)
+            return 0
     except ConfigError as err:
         eprint(f"\n==== {INVALID_CONFIG} ====\n  {err}")
-        eprint("No screen was run. Fix the config and try again.")
+        eprint("Nothing was written. Fix the input and try again."
+               if args.command in ("import-layup", "export-layup", "f06-loads")
+               else "No screen was run. Fix the config and try again.")
         return EXIT_CODES[INVALID_CONFIG]
     except KeyboardInterrupt:
         eprint("interrupted")

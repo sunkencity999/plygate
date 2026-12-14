@@ -1,0 +1,38 @@
+INIT MASTER(S)
+NASTRAN SYSTEM(442)=-1,SYSTEM(319)=1
+ID lb,Femap
+SOL SESTATIC
+TIME 10000
+CEND
+  TITLE = NX Nastran Static Analysis Set
+  ECHO = NONE
+  FORCE(PLOT,PRINT,CORNER) = ALL
+  STRESS(PLOT,PRINT,CORNER) = ALL
+  STRAIN(PLOT,PRINT,FIBER,CORNER) = ALL
+  SPC = 1
+  LOAD = 1
+SUBCASE 1
+  SUBTITLE = combined loading
+BEGIN BULK
+$ Femap with NX Nastran Property 2 : LAMINATE PLATE Property
+PCOMP          2              0.                                        +       
++              1  1.25-4      0.     YES       1  1.25-4     45.     YES+       
++              1  1.25-4    -45.     YES       1  1.25-4     90.     YES+       
++              1  1.25-4    -45.     YES       1  1.25-4     45.     YES+       
++              1  1.25-4      0.     YES
+$ Femap with NX Nastran Property 4 : LAMINATE PLATE Property
+PCOMP          4              0.                                        +       
++              1  1.25-4      0.     YES       1  1.25-4     90.     YES+       
++              1  1.25-4      0.     YES       1  1.25-4      0.     YES+       
++              1  1.25-4     90.     YES       1  1.25-4      0.     YES+       
++              1  1.25-4      0.     YES       1  1.25-4     90.     YES+       
++              1  1.25-4      0.     YES       1  1.25-4      0.     YES+       
++              1  1.25-4     90.     YES       1  1.25-4      0.     YES
+$ Femap with NX Nastran Material 1 : 2D ORTHOTROPIC Material
+MAT8           11.425+11   8.7+9     .28   5.1+9   5.1+9   5.1+9   1300.+       
++             0.      0.      0.                                        +       
++                               
+CQUAD4         2       2      27      28      26      25     100        
+CQUAD4         3       2      28      15      16      29     100        
+CQUAD4         4       2      28      29      18      27     100        
+CQUAD4         5       2      16      17      18      29     100        
